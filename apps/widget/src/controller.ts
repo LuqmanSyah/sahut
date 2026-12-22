@@ -158,7 +158,11 @@ export function controller(origin: string) {
         patch({ status: data.status, hours: data.business_hours });
         listen(current);
       }
-      patch({ phase: "ready" });
+      // Fokus sudah di kolom pesan, jadi pemberitahuan perlu dibacakan (FR-21).
+      patch({
+        phase: "ready",
+        announcement: current ? "" : `${config.greeting} ${config.notice}`,
+      });
     } catch (e) {
       if (current !== token) return;
       if (e instanceof ApiError && e.status === 401 && current) {

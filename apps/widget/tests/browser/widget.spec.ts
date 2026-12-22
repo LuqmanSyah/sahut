@@ -65,6 +65,7 @@ test("tertutup tanpa permintaan, memuat, kosong, contoh dan sumber", async ({
   await expect(page.locator(".example")).toHaveCount(3);
   await expect(page.locator(".history")).toContainText("Halo! Saya asisten AI");
   await expect(page.locator(".notice")).toContainText("toko fiktif");
+  await expect(polite(page)).toContainText("Jangan memasukkan data pribadi");
   await axe(page);
   await page.keyboard.press("Shift+Tab");
   await expect(page.locator(".example").last()).toBeFocused();
