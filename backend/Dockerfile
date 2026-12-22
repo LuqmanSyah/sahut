@@ -13,5 +13,6 @@ COPY --from=builder /app/backend ./
 ENV PATH=/app/backend/.venv/bin:$PATH HF_HOME=/models PYTHONUNBUFFERED=1
 USER sahut
 EXPOSE 8000
-# Satu proses: rate limit dan koneksi WebSocket disimpan di memori.
-CMD ["uvicorn", "sahut.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--ws-max-size", "4096"]
+# Satu proses: rate limit dan koneksi WebSocket disimpan di memori. Log bawaan
+# Uvicorn dimatikan karena memuat alamat IP (NF-19).
+CMD ["uvicorn", "sahut.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--no-access-log", "--log-level", "warning", "--ws-max-size", "4096"]

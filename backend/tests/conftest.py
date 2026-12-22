@@ -1,5 +1,6 @@
 import asyncio
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Iterator
 from unittest.mock import Mock
 
 import psycopg
@@ -54,25 +55,31 @@ def inline_workers(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 @pytest.fixture(scope="session")
-def database() -> Settings:
+def database() -> Iterator[Settings]:
     settings = Settings()
-    name = "sahut_test"
-    if not name.endswith("_test"):
-        pytest.fail("Hanya database berakhiran _test yang boleh dihapus.")
+    # Satu database per proses agar berkas test bisa dijalankan bersamaan.
+    name = f"sahut_{os.getpid()}_test"
     url = database_url(settings, "postgres")
     params = url.translate_connect_args(username="user", database="dbname")
-    try:
+
+    def drop() -> None:
         with psycopg.connect(autocommit=True, **params) as connection:
             connection.execute(
-                sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(name))
+                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                    sql.Identifier(name)
+                )
             )
+
+    try:
+        drop()
         ensure_database(settings, name)
     except psycopg.OperationalError:
         pytest.fail(
             "PostgreSQL tidak bisa dihubungi. Jalankan: docker compose up -d db"
         )
     migrate(settings, name)
-    return settings.model_copy(update={"postgres_db": name})
+    yield settings.model_copy(update={"postgres_db": name})
+    drop()
 
 
 @pytest.fixture
