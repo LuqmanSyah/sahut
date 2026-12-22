@@ -2,10 +2,15 @@ import asyncio
 from collections.abc import Callable
 from unittest.mock import Mock
 
+import psycopg
 import pytest
+from psycopg import sql
 from pydantic import SecretStr
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.pool import NullPool
 
 from sahut.config import Settings
+from sahut.database import Base, database_url, ensure_database, migrate
 from sahut.models import RetrievedChunk
 from sahut.retrieval import Index
 
@@ -46,3 +51,42 @@ def inline_workers(monkeypatch: pytest.MonkeyPatch) -> None:
         return fn(*args, **kwargs)
 
     monkeypatch.setattr(asyncio, "to_thread", inline)
+
+
+@pytest.fixture(scope="session")
+def database() -> Settings:
+    settings = Settings()
+    name = "sahut_test"
+    if not name.endswith("_test"):
+        pytest.fail("Hanya database berakhiran _test yang boleh dihapus.")
+    url = database_url(settings, "postgres")
+    params = url.translate_connect_args(username="user", database="dbname")
+    try:
+        with psycopg.connect(autocommit=True, **params) as connection:
+            connection.execute(
+                sql.SQL("DROP DATABASE IF EXISTS {}").format(sql.Identifier(name))
+            )
+        ensure_database(settings, name)
+    except psycopg.OperationalError:
+        pytest.fail(
+            "PostgreSQL tidak bisa dihubungi. Jalankan: docker compose up -d db"
+        )
+    migrate(settings, name)
+    return settings.model_copy(update={"postgres_db": name})
+
+
+@pytest.fixture
+def engine(database: Settings) -> AsyncEngine:
+    engine = create_async_engine(
+        database_url(database), poolclass=NullPool, hide_parameters=True
+    )
+
+    async def truncate() -> None:
+        tables = ", ".join(Base.metadata.tables)
+        async with engine.begin() as connection:
+            await connection.exec_driver_sql(
+                f"TRUNCATE {tables} RESTART IDENTITY CASCADE"
+            )
+
+    asyncio.run(truncate())
+    return engine
