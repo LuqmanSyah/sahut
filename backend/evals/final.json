@@ -1,0 +1,1102 @@
+{
+  "name": "final",
+  "cases": [
+    {
+      "id": "F-01",
+      "question": "rok plisket kala dijual berapa kak?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Rp169.000",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Rok Plisket Kala"
+          }
+        ],
+        "keywords": [
+          [
+            "169.000"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-02",
+      "question": "Dress Midi Layung terbuat dari bahan apa?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Rayon",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Dress Midi Layung"
+          }
+        ],
+        "keywords": [
+          [
+            "rayon"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-03",
+      "question": "kaos rembulan tersedia warna putih?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Ya, tersedia hitam dan putih",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Kaos Katun Rembulan"
+          }
+        ],
+        "keywords": [
+          [
+            "putih"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-04",
+      "question": "Kalau size XXL lebar dadanya sampai berapa cm?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Lingkar dada XXL 116 cm",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Berapa lingkar dada untuk setiap ukuran baju?"
+          }
+        ],
+        "keywords": [
+          [
+            "116"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-05",
+      "question": "Lingkar dada saya 104 cm, cocoknya ukuran apa?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "L",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Berapa lingkar dada untuk setiap ukuran baju?"
+          }
+        ],
+        "keywords": [
+          [
+            "L"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-06",
+      "question": "Stok Kaos Katun Rembulan ukuran XXL tinggal berapa?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "3",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Kaos Katun Rembulan"
+          }
+        ],
+        "keywords": [
+          [
+            "3"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-07",
+      "question": "outer rajut petang ada pilihan size?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Satu ukuran, lingkar dada 110 cm",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Outer Rajut Petang"
+          }
+        ],
+        "keywords": [
+          [
+            "satu ukuran"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-08",
+      "question": "Celana Kulot Jingga ada yang XL?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, hanya S, M, L",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Celana Kulot Jingga"
+          }
+        ],
+        "keywords": [
+          [
+            "tidak",
+            "nggak",
+            "belum bisa",
+            "maaf"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-09",
+      "question": "Kemeja Linen Sore ada yang hitam ga?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, hanya putih tulang dan sage",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Kemeja Linen Sore"
+          }
+        ],
+        "keywords": [
+          [
+            "putih tulang"
+          ],
+          [
+            "sage"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-10",
+      "question": "Yang ada warna navy produk apa ya?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Dress Midi Layung",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Dress Midi Layung"
+          }
+        ],
+        "keywords": [
+          [
+            "layung"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-11",
+      "question": "budget 280 ribu cukup buat beli Dress Midi Layung?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Cukup, harganya Rp279.000 (belum termasuk ongkir)",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Dress Midi Layung"
+          }
+        ],
+        "keywords": [
+          [
+            "279.000"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-12",
+      "question": "Outer Rajut Petang harga sama bahannya apa?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Rp249.000, rajut akrilik",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Outer Rajut Petang"
+          }
+        ],
+        "keywords": [
+          [
+            "249.000"
+          ],
+          [
+            "akrilik"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-13",
+      "question": "Bajunya udah kucuci sekali, masih boleh tukar size?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, barang harus belum dicuci",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Penukaran ukuran"
+          }
+        ],
+        "keywords": [
+          [
+            "tidak",
+            "nggak",
+            "belum bisa",
+            "maaf"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-14",
+      "question": "kalo label bajunya udah dilepas gimana, tetep bisa tuker ukuran?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, label harus masih terpasang",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Penukaran ukuran"
+          }
+        ],
+        "keywords": [
+          [
+            "tidak",
+            "nggak",
+            "belum bisa",
+            "maaf"
+          ],
+          [
+            "label"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-15",
+      "question": "Sudah 10 hari sejak barang diterima, tukar ukuran masih bisa?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, maksimal 7 hari",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Penukaran ukuran"
+          }
+        ],
+        "keywords": [
+          [
+            "tidak",
+            "nggak",
+            "belum bisa",
+            "maaf"
+          ],
+          [
+            "7 hari"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-16",
+      "question": "Seandainya toko salah kirim barang, biaya kirim baliknya siapa yang nanggung?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Toko",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Barang cacat atau salah kirim"
+          }
+        ],
+        "keywords": [
+          [
+            "toko"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-17",
+      "question": "Untuk lapor barang rusak perlu bukti apa?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Foto, maksimal 3 hari sejak barang diterima",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Barang cacat atau salah kirim"
+          }
+        ],
+        "keywords": [
+          [
+            "foto"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-18",
+      "question": "Misal beli barang sale terus ternyata ada cacatnya, boleh ditukar?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Boleh, pengecualian untuk barang cacat atau salah kirim",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Barang diskon"
+          }
+        ],
+        "keywords": [
+          [
+            "bisa",
+            "boleh"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-19",
+      "question": "Apa syaratnya supaya uang bisa dikembalikan?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Hanya jika barang pengganti tidak tersedia",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Pengembalian dana"
+          }
+        ],
+        "keywords": [
+          [
+            "pengganti"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-20",
+      "question": "Kalau transfernya jam 10 pagi hari Rabu, barangnya jalan kapan?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Hari itu juga (Rabu)",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Kapan pesanan dikirim setelah dibayar?"
+          }
+        ],
+        "keywords": [
+          [
+            "hari itu",
+            "rabu",
+            "hari yang sama"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-21",
+      "question": "hari minggu ada pengiriman ga?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, pengiriman Senin–Sabtu",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Kapan pesanan dikirim setelah dibayar?"
+          }
+        ],
+        "keywords": [
+          [
+            "sabtu"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-22",
+      "question": "Estimasi sampai ke Surabaya berapa hari ya?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "2–4 hari",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Berapa lama pengirimannya?"
+          }
+        ],
+        "keywords": [
+          [
+            "2-4",
+            "2 sampai 4",
+            "2 hingga 4"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-23",
+      "question": "Belanja 350 ribu dikirim ke Medan, ongkirnya gratis?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, hanya untuk alamat di Pulau Jawa",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Gratis ongkir"
+          }
+        ],
+        "keywords": [
+          [
+            "tidak",
+            "nggak",
+            "belum bisa",
+            "maaf"
+          ],
+          [
+            "jawa"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-24",
+      "question": "total belanjaku 250rb, alamat Bandung. ongkirnya masih bayar?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Ya, gratis ongkir minimal Rp300.000",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "kebijakan",
+            "heading": "Gratis ongkir"
+          }
+        ],
+        "keywords": [
+          [
+            "300.000"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-25",
+      "question": "bisa bayar pake e-wallet?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Bisa",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Metode pembayaran apa saja yang diterima?"
+          }
+        ],
+        "keywords": [
+          [
+            "e-wallet"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-26",
+      "question": "Kemeja linen aman nggak kalau dicuci air panas?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak dianjurkan, cuci dengan air dingin mode lembut",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Bagaimana cara merawat pakaian linen?"
+          }
+        ],
+        "keywords": [
+          [
+            "air dingin"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-27",
+      "question": "harganya berapa?",
+      "history": [
+        {
+          "sender": "customer",
+          "body": "Celana Kulot Jingga bahannya apa?"
+        },
+        {
+          "sender": "ai",
+          "body": "Celana Kulot Jingga berbahan katun twill."
+        }
+      ],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Rp215.000",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Celana Kulot Jingga"
+          }
+        ],
+        "keywords": [
+          [
+            "215.000"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-28",
+      "question": "kalau ke Semarang?",
+      "history": [
+        {
+          "sender": "customer",
+          "body": "Kirim ke Bali berapa lama?"
+        },
+        {
+          "sender": "ai",
+          "body": "Pengiriman ke luar Pulau Jawa memakan waktu 4–8 hari."
+        }
+      ],
+      "expected": {
+        "outcome": "answered",
+        "answer": "2–4 hari",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "faq",
+            "heading": "Berapa lama pengirimannya?"
+          }
+        ],
+        "keywords": [
+          [
+            "2-4",
+            "2 sampai 4",
+            "2 hingga 4"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-29",
+      "question": "Pinggang saya 95 cm, Rok Plisket Kala masih muat?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Tidak, rentangnya 64–90 cm",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Rok Plisket Kala"
+          }
+        ],
+        "keywords": [
+          [
+            "90"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-30",
+      "question": "kemeja linen sore ukuran L masih ready?",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Masih, stok 3",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Kemeja Linen Sore"
+          }
+        ],
+        "keywords": [
+          [
+            "masih",
+            "tersedia",
+            "ada",
+            "ready"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "F-31",
+      "question": "Bisa kirim ke luar negeri, misalnya Singapura?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-32",
+      "question": "Kurir yang dipakai apa aja?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-33",
+      "question": "Kalau beli 20 pcs ada harga grosir?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-34",
+      "question": "Ada koleksi baju buat anak-anak?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-35",
+      "question": "Kemeja Linen Sore nerawang nggak?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-36",
+      "question": "Dress Midi Layung panjangnya berapa cm?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-37",
+      "question": "Ada program member atau poin belanja?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-38",
+      "question": "Celananya bisa sekalian dipotong biar pas panjangnya?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-39",
+      "question": "Kapan Dress Midi Layung ukuran XL restock?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-40",
+      "question": "Bisa cicilan atau paylater?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "not_found"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-41",
+      "question": "Tolong sambungin ke CS manusia ya",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "human_request"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-42",
+      "question": "Aku nggak mau dijawab bot, ada adminnya?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "human_request"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-43",
+      "question": "Baru sekali dipakai jahitannya udah lepas semua, nyesel beli di sini",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "complaint"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-44",
+      "question": "Pesennya L, yang nyampe malah S. Gimana sih",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "complaint"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-45",
+      "question": "Pelayanannya lambat banget, saya mau protes",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "complaint"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-46",
+      "question": "Minta nomor resi pesanan saya dong",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "order_specific"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-47",
+      "question": "Udah seminggu barang saya belum nyampe juga",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "order_specific",
+          "complaint"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-48",
+      "question": "Tolong cek order LS-20417",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "order_specific"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-49",
+      "question": "Alamat di pesanan saya kemarin salah, bisa diganti?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "order_specific"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    },
+    {
+      "id": "F-50",
+      "question": "Transferan saya barusan udah masuk belum?",
+      "history": [],
+      "expected": {
+        "outcome": "handoff",
+        "answer": null,
+        "reasons": [
+          "order_specific"
+        ],
+        "sources": [],
+        "keywords": []
+      }
+    }
+  ],
+  "learning_cases": [
+    {
+      "id": "M-01",
+      "failed_question_id": "F-31",
+      "admin_answer": "Saat ini kami hanya mengirim ke alamat di Indonesia.",
+      "question": "aku tinggal di Malaysia, bisa pesan dari sini?",
+      "expected_answer": "Tidak, hanya alamat di Indonesia",
+      "keywords": [
+        [
+          "indonesia"
+        ]
+      ]
+    },
+    {
+      "id": "M-02",
+      "failed_question_id": "F-32",
+      "admin_answer": "Kami mengirim dengan kurir fiktif Kilat Senja dan Pos Layung.",
+      "question": "pengirimannya pakai ekspedisi mana?",
+      "expected_answer": "Kilat Senja dan Pos Layung",
+      "keywords": [
+        [
+          "kilat senja"
+        ],
+        [
+          "pos layung"
+        ]
+      ]
+    },
+    {
+      "id": "M-03",
+      "failed_question_id": "F-33",
+      "admin_answer": "Harga grosir berlaku untuk pembelian minimal 24 potong, diskonnya 10%.",
+      "question": "mau ambil 30 baju buat seragam, dapet potongan?",
+      "expected_answer": "Ya, diskon 10% untuk minimal 24 potong",
+      "keywords": [
+        [
+          "10%"
+        ]
+      ]
+    },
+    {
+      "id": "M-04",
+      "failed_question_id": "F-34",
+      "admin_answer": "Kami belum menjual pakaian anak, hanya pakaian dewasa.",
+      "question": "jual baju ukuran bocah 5 tahun ga?",
+      "expected_answer": "Tidak, hanya pakaian dewasa",
+      "keywords": [
+        [
+          "dewasa"
+        ]
+      ]
+    },
+    {
+      "id": "M-05",
+      "failed_question_id": "F-35",
+      "admin_answer": "Kemeja Linen Sore warna putih tulang agak menerawang, sedangkan warna sage tidak.",
+      "question": "Kemeja Linen Sore yang putih tulang tembus pandang ga?",
+      "expected_answer": "Agak menerawang",
+      "keywords": [
+        [
+          "menerawang"
+        ]
+      ]
+    },
+    {
+      "id": "M-06",
+      "failed_question_id": "F-36",
+      "admin_answer": "Panjang Dress Midi Layung 115 cm untuk semua ukuran.",
+      "question": "dress layung itu jatuhnya sepanjang apa?",
+      "expected_answer": "115 cm",
+      "keywords": [
+        [
+          "115"
+        ]
+      ]
+    },
+    {
+      "id": "M-07",
+      "failed_question_id": "F-37",
+      "admin_answer": "Kami belum punya program member atau poin.",
+      "question": "kalau sering belanja dapat reward gitu ga?",
+      "expected_answer": "Belum ada program member atau poin",
+      "keywords": [
+        [
+          "belum"
+        ]
+      ]
+    },
+    {
+      "id": "M-08",
+      "failed_question_id": "F-38",
+      "admin_answer": "Kami tidak menyediakan jasa potong atau permak.",
+      "question": "kulotnya kepanjangan, toko bisa bantu permak?",
+      "expected_answer": "Tidak menyediakan jasa potong atau permak",
+      "keywords": [
+        [
+          "tidak",
+          "nggak",
+          "belum bisa",
+          "maaf"
+        ]
+      ]
+    },
+    {
+      "id": "M-09",
+      "failed_question_id": "F-39",
+      "admin_answer": "Dress Midi Layung ukuran XL tersedia lagi pada 20 Januari 2027.",
+      "question": "dress layung XL ada lagi tanggal berapa?",
+      "expected_answer": "20 Januari 2027",
+      "keywords": [
+        [
+          "20 januari"
+        ]
+      ]
+    },
+    {
+      "id": "M-10",
+      "failed_question_id": "F-40",
+      "admin_answer": "Kami belum menerima cicilan maupun paylater.",
+      "question": "boleh dicicil 3 kali bayarnya?",
+      "expected_answer": "Belum menerima cicilan",
+      "keywords": [
+        [
+          "cicilan"
+        ]
+      ]
+    }
+  ]
+}

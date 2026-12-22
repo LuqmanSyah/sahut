@@ -13,7 +13,7 @@ Baca bagian PRD yang terkait sebelum mengerjakan tugas. Jika instruksi, BRD, dan
 |---|---|---|
 | `apps/dashboard` | Dashboard admin, React Router v8 | Belum dibuat |
 | `apps/widget` | Widget chat, React + Vite, satu file script | Belum dibuat |
-| `backend` | FastAPI, RAG, CLI, dan evaluasi | Belum dibuat |
+| `backend` | FastAPI, RAG, CLI, dan evaluasi | RAG, CLI, dan evaluasi ada. FastAPI belum dibuat |
 | `docs` | BRD dan PRD | Ada |
 
 Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam subfolder.
@@ -22,11 +22,13 @@ Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam s
 
 | | Dashboard | Widget | Backend |
 |---|---|---|---|
-| Dev | belum tersedia | belum tersedia | belum tersedia |
+| Dev | belum tersedia | belum tersedia | `uv run sahut ask` |
 | Build | belum tersedia | belum tersedia | belum tersedia |
-| Test | belum tersedia | belum tersedia | belum tersedia |
-| Lint | belum tersedia | belum tersedia | belum tersedia |
-| Typecheck | belum tersedia | belum tersedia | belum tersedia |
+| Test | belum tersedia | belum tersedia | `uv run pytest -q` |
+| Lint | belum tersedia | belum tersedia | `uv run ruff check . && uv run ruff format --check .` |
+| Typecheck | belum tersedia | belum tersedia | `uv run mypy src tests` |
+
+Jalankan perintah backend dari `backend/`. Perintah kalibrasi dan evaluasi ada di [backend/README.md](backend/README.md).
 
 Jangan mengarang perintah. Isi tabel ini di commit yang sama saat perintahnya dibuat, setelah dicoba dan berhasil.
 
