@@ -390,6 +390,7 @@ def test_origin_and_cors(client: TestClient) -> None:
     assert "access-control-allow-credentials" not in allowed.headers
     assert "fiktif" in allowed.json()["notice"]
     assert "AI" in allowed.json()["greeting"]
+    assert len(allowed.json()["example_questions"]) == 3
 
 
 def test_unknown_path_uses_error_format(client: TestClient) -> None:

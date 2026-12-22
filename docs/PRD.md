@@ -792,7 +792,7 @@ Semua endpoint memakai awalan `/api/v1`. Waktu ditulis dalam ISO 8601 UTC.
 
 | Metode | Path | Fungsi | FR |
 |---|---|---|---|
-| `GET` | `/widget/config` | Sapaan, jam kerja, batas panjang pesan, dan pemberitahuan demo | FR-04, FR-21 |
+| `GET` | `/widget/config` | Sapaan, 3 contoh pertanyaan, jam kerja, batas panjang pesan, dan pemberitahuan demo | FR-04, FR-21 |
 | `POST` | `/widget/conversations` | Membuat percakapan beserta pesan pertama | FR-04, FR-05 |
 | `GET` | `/widget/conversation?after_seq=12` | Status dan pesan setelah urutan tertentu | FR-04, FR-15 |
 | `POST` | `/widget/conversation/messages` | Mengirim pesan berikutnya | FR-05 |
