@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": { "includes": ["**", "!dist", "!test-results", "!playwright-report"] },
+  "formatter": { "indentStyle": "space" },
+  "linter": {
+    "rules": {
+      "recommended": true,
+      "suspicious": { "noExplicitAny": "error" },
+      "correctness": { "useExhaustiveDependencies": "error", "useHookAtTopLevel": "error" }
+    }
+  }
+}
