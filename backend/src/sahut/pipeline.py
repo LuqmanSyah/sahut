@@ -3,9 +3,8 @@ from time import perf_counter
 
 from .config import Settings
 from .llm import LlmClient, LlmError
-from .models import ChatMessage, Decision
+from .models import ChatMessage, Decision, Search
 from .prompt import build_input
-from .retrieval import Index
 from .rules import match_rule
 from .verification import verify
 
@@ -14,7 +13,7 @@ THANKS = "Sama-sama! Senang bisa membantu."
 
 
 class Pipeline:
-    def __init__(self, settings: Settings, index: Index, llm: LlmClient) -> None:
+    def __init__(self, settings: Settings, index: Search, llm: LlmClient) -> None:
         self.settings = settings
         self.index = index
         self.llm = llm
@@ -51,6 +50,8 @@ class Pipeline:
             decision.llm_calls = exc.calls
             decision.llm_error = exc.kind
             decision.tokens = exc.tokens
+            decision.input_tokens = exc.input_tokens
+            decision.output_tokens = exc.output_tokens
             decision.raw_output = exc.raw
             return
         output = result.output
@@ -58,6 +59,8 @@ class Pipeline:
         decision.llm_calls = result.calls
         decision.retry_error = result.retry_error
         decision.tokens = result.tokens
+        decision.input_tokens = result.input_tokens
+        decision.output_tokens = result.output_tokens
         decision.intent = output.intent
         decision.answer_status = output.answer_status
         if output.intent in ("complaint", "human_request", "order_specific"):
@@ -83,7 +86,6 @@ class Pipeline:
         else:
             decision.outcome = "answered"
             decision.answer = output.answer
-            labels = {f"S{i}": c.label for i, c in enumerate(chunks, 1)}
-            decision.sources = list(
-                dict.fromkeys(labels[key] for key in output.source_ids)
-            )
+            sources = {f"S{i}": c for i, c in enumerate(chunks, 1)}
+            decision.cited = [sources[key] for key in dict.fromkeys(output.source_ids)]
+            decision.sources = list(dict.fromkeys(c.label for c in decision.cited))
