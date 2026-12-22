@@ -1187,7 +1187,7 @@ Setiap tahap bisa dijalankan dan didemokan sendiri. Sesuai BRD, semua Must disel
 **Selesai jika:**
 
 - [x] PostgreSQL dan API menyala dengan satu perintah Docker Compose.
-- [ ] Set pengembangan tetap mencapai target saat pencarian memakai pgvector.
+- [x] Set pengembangan tetap mencapai target saat pencarian memakai pgvector.
 - [x] Setiap batas di FR-19 dan kegagalan di FR-20 punya uji otomatis tanpa memanggil Gemini.
 - [x] Hitungan pemakaian harian tetap ada setelah server dinyalakan ulang.
 - [x] Uji akses antarpercakapan di 10.5 lulus.
