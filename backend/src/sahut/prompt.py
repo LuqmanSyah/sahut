@@ -4,7 +4,7 @@ import json
 
 from .models import ChatMessage, RetrievedChunk
 
-PROMPT_VERSION = "v1"
+PROMPT_VERSION = "v2"
 
 SYSTEM_INSTRUCTION = """\
 Kamu adalah asisten layanan pelanggan toko pakaian online Lemari Senja.
@@ -28,7 +28,8 @@ aturannya gimana?") dan pertanyaan di luar topik toko.
 Jika pesan memuat beberapa maksud, pilih "complaint", "human_request", atau "order_specific" bila salah satunya ada.
 
 STATUS JAWABAN ("answer_status"):
-- "answered": semua bagian pertanyaan terjawab oleh sumber.
+- "answered": semua bagian pertanyaan terjawab oleh sumber. Jika jawabannya bergantung pada syarat yang tidak \
+disebutkan pelanggan, tetap pilih "answered" dan sebutkan syarat itu di jawaban.
 - "conflicting": dua sumber atau lebih memberi keterangan yang tidak bisa sama-sama benar untuk hal yang \
 ditanyakan. Aturan umum di satu sumber yang berlawanan dengan keterangan khusus di sumber lain juga termasuk. \
 Jangan memilih salah satunya. Pengecualian yang ditulis jelas di dalam aturan itu sendiri bukan pertentangan.
