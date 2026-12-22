@@ -56,6 +56,7 @@ class Pipeline:
         output = result.output
         decision.raw_output = result.raw
         decision.llm_calls = result.calls
+        decision.retry_error = result.retry_error
         decision.tokens = result.tokens
         decision.intent = output.intent
         decision.answer_status = output.answer_status

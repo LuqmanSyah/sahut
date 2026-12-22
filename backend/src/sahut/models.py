@@ -81,5 +81,6 @@ class Decision(BaseModel):
     latency_ms: int = 0
     llm_calls: int = 0
     llm_error: ErrorKind | None = None
+    retry_error: ErrorKind | None = None
     tokens: int = 0
     retrieved: list[RetrievedChunk] = []

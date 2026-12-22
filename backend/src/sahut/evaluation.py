@@ -3,6 +3,7 @@ import csv
 import hashlib
 import json
 import re
+from collections import Counter
 from datetime import datetime
 from pathlib import Path
 from statistics import median
@@ -371,6 +372,9 @@ def report(directory: Path, run: Run) -> None:
         if run.dataset.name == "dev"
         else ("≥24/30", "≥18/20", "0/50", "dilaporkan")
     )
+    retries = Counter(
+        r.decision.retry_error for r in all_results if r.decision.retry_error
+    )
     lines = [
         f"# Evaluasi {run.dataset.name}",
         "",
@@ -379,6 +383,7 @@ def report(directory: Path, run: Run) -> None:
         f"- Versi prompt: {config['prompt_version']}",
         f"- Ambang: {config['threshold']} ({run.threshold_note})",
         f"- Panggilan LLM: {sum(r.decision.llm_calls for r in all_results)}",
+        f"- Dicoba ulang lalu berhasil: {', '.join(f'{k} {n}' for k, n in retries.items()) or 'tidak ada'}",
         f"- Token yang dilaporkan: {sum(r.decision.tokens for r in all_results)}",
         "",
         "| Percobaan | M-01 benar | M-02 dialihkan | M-03 mengarang | Sumber 6 besar | Alasan tepat |",

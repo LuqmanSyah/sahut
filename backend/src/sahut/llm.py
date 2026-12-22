@@ -22,6 +22,7 @@ class LlmResult:
     raw: str
     calls: int
     tokens: int = 0
+    retry_error: ErrorKind | None = None
 
 
 class LlmError(Exception):
@@ -86,6 +87,7 @@ class GeminiClient:
     async def generate(self, data: str) -> LlmResult:
         tokens = 0
         kind: ErrorKind
+        retry_error: ErrorKind | None = None
         for calls in (1, 2):
             if self.limiter:
                 await self.limiter.wait()
@@ -113,7 +115,11 @@ class GeminiClient:
                 raw = response.output_text
                 if response.status == "completed" and raw:
                     return LlmResult(
-                        LlmOutput.model_validate_json(raw), raw, calls, tokens
+                        LlmOutput.model_validate_json(raw),
+                        raw,
+                        calls,
+                        tokens,
+                        retry_error,
                     )
                 kind = "invalid_output"
             except (ValidationError, api.APIResponseValidationError):
@@ -128,5 +134,6 @@ class GeminiClient:
                 kind = _http_error(exc.code, exc.details)
             if calls == 2 or kind in ("request_error", "daily_quota"):
                 raise LlmError(kind, calls, tokens, raw)
+            retry_error = kind
             await asyncio.sleep(self.delay)
         raise AssertionError("Jumlah percobaan tidak valid.")

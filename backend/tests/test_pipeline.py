@@ -178,6 +178,7 @@ def test_retry_and_request(
         assert (
             decision.outcome == "answered"
             and decision.llm_calls == 2
+            and decision.retry_error == "invalid_output"
             and decision.tokens == 54
         )
         assert sdk.call_args.kwargs["http_options"].retry_options.attempts == 1
