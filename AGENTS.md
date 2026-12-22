@@ -13,7 +13,7 @@ Baca bagian PRD yang terkait sebelum mengerjakan tugas. Jika instruksi, BRD, dan
 |---|---|---|
 | `apps/dashboard` | Dashboard admin, React Router v8 | Belum dibuat |
 | `apps/widget` | Widget chat, React + Vite, satu file script | Belum dibuat |
-| `backend` | FastAPI, RAG, CLI, dan evaluasi | RAG, CLI, dan evaluasi ada. FastAPI belum dibuat |
+| `backend` | FastAPI, RAG, CLI, dan evaluasi | Ada. Endpoint Tahap 4 dan 5 belum dibuat |
 | `docs` | BRD dan PRD | Ada |
 
 Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam subfolder.
@@ -22,13 +22,13 @@ Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam s
 
 | | Dashboard | Widget | Backend |
 |---|---|---|---|
-| Dev | belum tersedia | belum tersedia | `uv run sahut ask` |
-| Build | belum tersedia | belum tersedia | belum tersedia |
+| Dev | belum tersedia | belum tersedia | `uv run uvicorn sahut.api.app:create_app --factory --reload --no-access-log` |
+| Build | belum tersedia | belum tersedia | `docker compose build api` |
 | Test | belum tersedia | belum tersedia | `uv run pytest -q` |
 | Lint | belum tersedia | belum tersedia | `uv run ruff check . && uv run ruff format --check .` |
 | Typecheck | belum tersedia | belum tersedia | `uv run mypy src tests` |
 
-Jalankan perintah backend dari `backend/`. Perintah kalibrasi dan evaluasi ada di [backend/README.md](backend/README.md).
+Jalankan perintah backend dari `backend/`. Test dan server membutuhkan PostgreSQL: `docker compose up -d --wait db`. PostgreSQL dan API menyala bersama dengan `docker compose up -d --build --wait`. Perintah kalibrasi dan evaluasi ada di [backend/README.md](backend/README.md).
 
 Jangan mengarang perintah. Isi tabel ini di commit yang sama saat perintahnya dibuat, setelah dicoba dan berhasil.
 

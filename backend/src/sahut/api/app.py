@@ -83,11 +83,14 @@ def create_app(
         except Exception as exc:
             response = internal_error(exc)
         # Tanpa IP, query, isi pesan, dan token (NF-19).
+        path = getattr(request.scope.get("route"), "path", "-")
+        if path == "/healthz" and response.status_code == 200:
+            return response  # Docker memeriksanya setiap 5 detik.
         logger.info(
             "permintaan id=%s %s %s %d %dms",
             token_hex(4),
             request.method,
-            getattr(request.scope.get("route"), "path", "-"),
+            path,
             response.status_code,
             round((perf_counter() - start) * 1000),
         )

@@ -721,11 +721,15 @@ erDiagram
         text answer_status "nullable"
         text outcome "answered, small_talk, handoff"
         text reason "nullable"
-        text model
+        text model "nullable"
         int latency_ms
+        text raw_output "nullable"
+        text verification_error "nullable"
+        text llm_error "nullable"
     }
     message_sources {
-        uuid message_id FK
+        uuid message_id PK, FK
+        int position PK "urutan sitasi"
         uuid chunk_id FK "nullable"
         text source_label
         real score
@@ -764,8 +768,11 @@ erDiagram
         int request_count
         int input_tokens
         int output_tokens
+        bool quota_exhausted "Gemini menyatakan kuota habis"
     }
 ```
+
+`ai_decisions.message_id` merujuk ke pesan pelanggan yang diputuskan, karena pengalihan tidak menghasilkan pesan AI.
 
 Aturan yang dijaga database:
 
@@ -1179,11 +1186,11 @@ Setiap tahap bisa dijalankan dan didemokan sendiri. Sesuai BRD, semua Must disel
 
 **Selesai jika:**
 
-- [ ] PostgreSQL dan API menyala dengan satu perintah Docker Compose.
+- [x] PostgreSQL dan API menyala dengan satu perintah Docker Compose.
 - [ ] Set pengembangan tetap mencapai target saat pencarian memakai pgvector.
-- [ ] Setiap batas di FR-19 dan kegagalan di FR-20 punya uji otomatis tanpa memanggil Gemini.
-- [ ] Hitungan pemakaian harian tetap ada setelah server dinyalakan ulang.
-- [ ] Uji akses antarpercakapan di 10.5 lulus.
+- [x] Setiap batas di FR-19 dan kegagalan di FR-20 punya uji otomatis tanpa memanggil Gemini.
+- [x] Hitungan pemakaian harian tetap ada setelah server dinyalakan ulang.
+- [x] Uji akses antarpercakapan di 10.5 lulus.
 
 ### Tahap 3: Widget chat
 
@@ -1256,7 +1263,7 @@ Risiko bisnis ada di BRD bagian 9. Tingkatnya adalah penilaian awal.
 | RT-04 | Kuota gratis Gemini tidak cukup untuk demo dan evaluasi. | Tinggi | Tinggi | Buat perintah evaluasi yang mengikuti batas per menit dan bisa dilanjutkan di hari berikutnya. Batasi pemakaian harian, pakai LLM tiruan di uji otomatis, dan jalankan evaluasi terpisah dari jam demo. |
 | RT-05 | Model Gemini berubah atau dihentikan sehingga kualitasnya bergeser. | Sedang | Sedang | Nama model ada di `.env`. Jalankan set pengembangan setiap kali model diganti. |
 | RT-06 | Prompt injection lolos dari perlindungan. | Sedang | Tinggi | Perlindungan berlapis di 3.2. LLM tidak punya akses untuk menjalankan aksi. |
-| RT-07 | Memori VPS tidak cukup untuk model embedding (sekitar 470 MB), API, dan PostgreSQL. | Sedang | Tinggi | Ukur pemakaian memori di Tahap 2, sebelum memilih server. |
+| RT-07 | Memori VPS tidak cukup untuk model embedding, API, dan PostgreSQL. | Sedang | Tinggi | Sudah diukur di Tahap 2: API beserta model memakai sekitar 1,1 GB dengan puncak 1,3 GB saat menyala, dan PostgreSQL sekitar 150 MB. Pilih server dengan memori minimal 2 GB, lebih aman 4 GB. Rinciannya ada di [README backend](../backend/README.md#pemakaian-memori). |
 | RT-08 | Build React Router v8 bermasalah di Bun. Dokumentasi resminya mensyaratkan Node 22.22 ke atas dan tidak menyebut Bun. | Rendah | Sedang | Coba build kosong di awal Tahap 4, sebelum membuat halaman. |
 | RT-09 | Jawaban admin yang baru bertentangan dengan dokumen lama. | Sedang | Sedang | AI mengalihkan saat sumber bertentangan. Admin memperbarui dokumennya lewat FR-22. |
 | RT-10 | Pengunjung demo memenuhi antrean admin dengan pesan iseng. | Sedang | Sedang | Batasi percakapan dan pesan per IP. Admin bisa langsung menandai selesai. |
@@ -1274,6 +1281,16 @@ Pertanyaan berikut sudah dijawab pada 22 Desember 2026.
 | Q-05 | Apakah satu gangguan Gemini langsung mengalihkan percakapan? | Ya, setelah satu percobaan ulang gagal. |
 | Q-06 | Berapa lama percakapan disimpan? | 30 hari. |
 | Q-07 | Apakah pengunjung demo boleh mencoba dashboard? | Tidak. Dashboard ditunjukkan lewat video atau tangkapan layar. |
+
+Rincian berikut diputuskan saat Tahap 2, pada 22 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-09 | Bagaimana jika balasan pesan pertama hilang, sehingga widget tidak punya token? | Pengiriman ulang dengan `client_message_id` dan isi yang sama dalam 10 menit mendapat token baru untuk percakapan yang sama. Token lama tidak berlaku lagi. |
+| Q-10 | Apa yang terjadi pada pesan yang sedang diproses saat server mati? | Diproses ulang saat server menyala. |
+| Q-11 | Bagaimana batas 80% dan 90% di FR-19 dihitung? | Semua panggilan berhenti di 80% kuota harian. Panggilan untuk menjawab berhenti di 90% dari batas itu, yaitu 72% kuota. |
+| Q-12 | Apakah evaluasi masuk hitungan harian aplikasi? | Tidak. Evaluasi dijalankan terpisah dari jam demo (RT-04). |
+| Q-13 | Bagaimana dengan permintaan tanpa header `Origin`? | `POST` dan WebSocket ditolak. `GET` diterima, karena browser tidak mengirim `Origin` pada `GET` ke domain yang sama. |
 
 Yang masih terbuka:
 
