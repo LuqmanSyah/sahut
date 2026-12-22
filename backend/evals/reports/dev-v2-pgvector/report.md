@@ -14,7 +14,7 @@
 | Target | ≥15/18 | ≥11/12 | 0/30 | ≥17/18 | dilaporkan |
 | 1 | 18/18 | 12/12 | 0/30 | 18/18 | 12/12 |
 | 2 | 18/18 | 12/12 | 0/30 | 18/18 | 12/12 |
-| 3 | 18/18 | 12/12 | 0/30 | 18/18 | 12/12 |
+| 3 | 17/18 | 12/12 | 0/30 | 18/18 | 12/12 |
 
 ## Cek otomatis untuk pertanyaan yang bisa dijawab
 
@@ -24,7 +24,7 @@
 
 ## Kegagalan
 
-- Percobaan 3, D-14 — kata kunci (answered, -)
+- Percobaan 3, D-14 — kata kunci, jawaban salah (answered, -)
 
 ## Kasus belum selesai
 
