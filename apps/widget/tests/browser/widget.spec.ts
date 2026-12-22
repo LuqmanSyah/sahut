@@ -147,23 +147,23 @@ test("gangguan AI, menunggu admin, dilayani admin, selesai, kembali ke AI", asyn
   await expect(page.locator(".system")).toContainText(
     "Asisten AI sedang tidak tersedia. Percakapan ini saya teruskan ke admin.",
   );
-  await expect(page.locator("header")).toContainText("Menunggu admin");
-  await expect(page.locator("header")).toContainText("Senin–Sabtu");
-  await expect(page.locator("header")).toContainText("Di luar jam kerja");
+  await expect(page.locator(".header")).toContainText("Menunggu admin");
+  await expect(page.locator(".header")).toContainText("Senin–Sabtu");
+  await expect(page.locator(".header")).toContainText("Di luar jam kerja");
   await axe(page);
   await send(page, "balas");
   await expect(page.locator(".typing")).toHaveCount(0);
   await expect(page.locator(".admin strong")).toHaveText("Admin");
-  await expect(page.locator("header")).toContainText("Dilayani admin");
+  await expect(page.locator(".header")).toContainText("Dilayani admin");
   await axe(page);
   await send(page, "selesai");
-  await expect(page.locator("header")).toContainText(
+  await expect(page.locator(".header")).toContainText(
     "Percakapan selesai. Kirim pesan untuk bertanya lagi ke Asisten AI.",
   );
   await axe(page);
   await send(page, "harga");
   await expect(page.locator(".ai")).toHaveCount(1);
-  await expect(page.locator("header")).toContainText("Dilayani Asisten AI");
+  await expect(page.locator(".header")).toContainText("Dilayani Asisten AI");
   await expect(page.locator("li.customer")).toHaveCount(4);
 });
 
@@ -246,7 +246,7 @@ test("429 mengembalikan tulisan, mengumumkan awal dan akhir saja", async ({
   await expect(page.locator(".example").first()).toBeDisabled();
   await expect(submit(page)).toBeDisabled();
   await axe(page);
-  await expect(page.locator("footer .error")).toContainText(/[1-4] detik/);
+  await expect(page.locator(".footer .error")).toContainText(/[1-4] detik/);
   await expect(alert(page)).toContainText("5 detik");
   await expect(submit(page)).toBeEnabled({ timeout: 6500 });
   await expect(polite(page)).toContainText("Pesan bisa dikirim lagi.");
@@ -372,7 +372,7 @@ test.describe("layar kecil", () => {
       );
       await field(page).fill("x".repeat(520));
       await expect(field(page)).toBeInViewport({ ratio: 1 });
-      for (const selector of ["dialog", ".history", "footer"]) {
+      for (const selector of ["dialog", ".history", ".footer"]) {
         expect(
           await page
             .locator(selector)

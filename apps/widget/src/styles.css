@@ -45,7 +45,7 @@ button[aria-disabled="true"] {
 }
 .launcher,
 .send,
-header,
+.header,
 .close {
   background: #26233f;
   color: white;
@@ -89,14 +89,14 @@ dialog[open] {
   flex-direction: column;
   animation: appear 140ms ease-out;
 }
-header,
+.header,
 .compose {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 10px;
 }
-header {
+.header {
   padding: 14px 16px 14px 20px;
   font-size: 14px;
 }
@@ -229,7 +229,7 @@ time {
   font-size: 14px;
   margin: 6px 0;
 }
-footer {
+.footer {
   padding: 8px 16px 16px;
   border-top: 1px solid #dedce7;
 }
@@ -297,8 +297,8 @@ textarea {
   }
 }
 @media (max-height: 480px) {
-  header,
-  footer {
+  .header,
+  .footer {
     padding: 6px 12px;
   }
   textarea {

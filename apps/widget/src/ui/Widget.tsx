@@ -103,7 +103,7 @@ export function Widget({ chat, root }: { chat: Controller; root: ShadowRoot }) {
           }
         }}
       >
-        <header>
+        <div className="header">
           <div>
             <h2 id="title">Lemari Senja</h2>
             <p>{statuses[s.status]}</p>
@@ -122,7 +122,7 @@ export function Widget({ chat, root }: { chat: Controller; root: ShadowRoot }) {
           >
             ×
           </button>
-        </header>
+        </div>
         <div className="sr" aria-live="polite" aria-relevant="additions text">
           <span>{s.announcement}</span>
           <span>{typing(s) ? typingLabel : ""}</span>
@@ -134,7 +134,7 @@ export function Widget({ chat, root }: { chat: Controller; root: ShadowRoot }) {
         </div>
         {s.reconnecting && <p className="connection">{reconnectLabel}</p>}
         <History state={s} chat={chat} focus={focus} />
-        <footer>
+        <div className="footer">
           {!locked &&
             (invalid ||
               (s.error && !s.remaining && s.error !== "Gagal terkirim")) && (
@@ -183,7 +183,7 @@ export function Widget({ chat, root }: { chat: Controller; root: ShadowRoot }) {
               Kirim
             </button>
           </div>
-        </footer>
+        </div>
       </dialog>
     </>
   );
