@@ -1,0 +1,43 @@
+[project]
+name = "sahut"
+version = "0.1.0"
+description = "Asisten layanan pelanggan berbasis dokumen toko"
+readme = "README.md"
+authors = [
+    { name = "LuqmanSyah", email = "89076043+LuqmanSyah@users.noreply.github.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "google-genai>=3.12.0",
+    "huggingface-hub>=2.8.0",
+    "numpy>=2.5.5",
+    "onnxruntime>=1.32.0",
+    "pydantic>=2.14.4",
+    "pydantic-settings>=2.16.4",
+    "tokenizers>=1.0.0",
+]
+
+[project.scripts]
+sahut = "sahut.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.7,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "ANN", "I", "B", "UP"]
+
+[tool.mypy]
+strict = true
+
+[[tool.mypy.overrides]]
+module = "onnxruntime"
+follow_untyped_imports = true
+implicit_reexport = true
