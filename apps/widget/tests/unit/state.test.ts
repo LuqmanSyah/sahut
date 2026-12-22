@@ -1,0 +1,119 @@
+import { expect, test } from "bun:test";
+import type { Message } from "../../src/api";
+import {
+  blocked,
+  countdown,
+  initial,
+  lengthOf,
+  merge,
+  reduce,
+  type State,
+  tooLong,
+  typing,
+  unread,
+} from "../../src/state";
+
+const input = { body: "halo", client_message_id: "id" };
+const customer: Message = {
+  sender: "customer",
+  seq: 1,
+  body: "halo",
+  id: "a",
+  created_at: "2026-12-23T09:00:00Z",
+  sources: [],
+};
+const reply: Message = {
+  ...customer,
+  sender: "ai",
+  seq: 2,
+  body: "Jawaban",
+  sources: ["Katalog", "Harga"],
+};
+const start: State = { ...initial, phase: "ready" };
+const sending = reduce(start, { type: "send", input, keepDraft: false });
+const received = reduce(sending, {
+  type: "receive",
+  messages: [reply, customer, customer],
+});
+test("merge mengurutkan seq dan menjaga pesan pertama", () => {
+  expect(merge([reply], [customer, { ...reply, body: "duplikat" }])).toEqual([
+    customer,
+    reply,
+  ]);
+  expect(received.messages).toEqual([reply]);
+  expect(received.held).toEqual([customer]);
+  expect(received.announcement).toBe(
+    "Asisten AI: Jawaban Sumber: Katalog; Harga",
+  );
+  const sent = reduce(received, { type: "sent", message: customer });
+  expect(sent.messages).toEqual([customer, reply]);
+  expect(sent.pending).toBeUndefined();
+  const failed = reduce(received, { type: "reject", status: 0, message: "" });
+  expect(failed.messages).toEqual(sent.messages);
+  expect(failed.failed).toEqual([input]);
+});
+test("riwayat lama tidak diumumkan, hanya balasan baru yang dihitung", () => {
+  const history = reduce(start, {
+    type: "receive",
+    history: true,
+    messages: [customer, reply, { ...reply, seq: 3, sender: "system" }],
+  });
+  expect(history.announcement).toBe("");
+  expect(unread(history)).toBe(2);
+  expect(unread({ ...history, lastRead: 2 })).toBe(1);
+});
+test("indikator berasal dari POST, status dan pesan terakhir", () => {
+  expect(typing(sending)).toBe(true);
+  expect(typing({ ...sending, status: "resolved" })).toBe(true);
+  expect(typing({ ...sending, status: "waiting_admin" })).toBe(false);
+  const sent = reduce(sending, { type: "sent", message: customer });
+  expect(typing(sent)).toBe(true);
+  expect(blocked(reduce(sent, { type: "timeout" }))).toBe(false);
+  expect(blocked({ ...sent, status: "admin_active" })).toBe(false);
+  expect(typing({ ...sent, messages: [customer, reply] })).toBe(false);
+});
+for (const status of [401, 409, 422, 429]) {
+  test(`penolakan ${status} mempertahankan tulisan baru`, () => {
+    const state = reduce(
+      { ...received, draft: "baru", lastRead: 2 },
+      { type: "reject", status, message: "Tidak valid", seconds: 5 },
+    );
+    expect(state.draft).toBe("halo\nbaru");
+    expect(state.pending).toBeUndefined();
+    expect(state.remaining).toBe(status === 429 ? 5 : 0);
+    if (status === 401) {
+      expect(state.messages).toEqual([]);
+      expect(state.lastRead).toBe(0);
+    }
+    if (status === 409) expect(state.error).toContain("masih memproses");
+    if (status === 422) expect(state.error).toBe("Tidak valid");
+    if (status === 429) {
+      expect(blocked(state)).toBe(true);
+      expect(reduce(state, { type: "tick", remaining: 1 }).error).toBe(
+        state.error,
+      );
+      expect(blocked(reduce(state, { type: "tick", remaining: 0 }))).toBe(
+        false,
+      );
+    }
+  });
+}
+test("durasi dan titik kode", () => {
+  expect(countdown(42)).toBe("42 detik");
+  expect(countdown(725)).toBe("12 menit 5 detik");
+  expect(countdown(11520)).toBe("3 jam 12 menit");
+  expect(lengthOf("  𐐀a\n ")).toBe(2);
+  expect(
+    tooLong({
+      ...initial,
+      draft: "𐐀".repeat(520),
+      config: {
+        greeting: "",
+        notice: "",
+        business_hours: { label: "", is_open: true },
+        example_questions: [],
+        message_max_chars: 500,
+      },
+    }),
+  ).toBe("Pesan terlalu panjang: 520 dari maksimal 500 karakter.");
+});

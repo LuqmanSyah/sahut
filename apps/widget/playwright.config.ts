@@ -6,17 +6,10 @@ export default defineConfig({
   workers: 4,
   timeout: 20_000,
   reporter: "line",
-  use: { channel: "chrome", baseURL: "http://localhost:5173" },
-  webServer: [
-    {
-      command: "bun run preview",
-      url: "http://localhost:5173",
-      reuseExistingServer: false,
-    },
-    {
-      command: "bun tests/mock-api.ts",
-      url: "http://localhost:8100/healthz",
-      reuseExistingServer: false,
-    },
-  ],
+  use: { channel: "chrome", baseURL: "http://localhost:5174" },
+  webServer: {
+    command: "bun run mock",
+    url: "http://localhost:8100/healthz",
+    reuseExistingServer: false,
+  },
 });
