@@ -1166,10 +1166,10 @@ Setiap tahap bisa dijalankan dan didemokan sendiri. Sesuai BRD, semua Must disel
 
 **Selesai jika:**
 
-- [ ] Set uji akhir sudah di-commit sebelum penyetelan dimulai.
-- [ ] Satu perintah menjalankan 30 pertanyaan dan menghasilkan laporan.
-- [ ] Target set pengembangan di 10.4 tercapai pada 3 percobaan.
-- [ ] Nilai ambang dan alasan pemilihannya tercatat di laporan.
+- [x] Set uji akhir sudah di-commit sebelum penyetelan dimulai.
+- [x] Satu perintah menjalankan 30 pertanyaan dan menghasilkan laporan.
+- [x] Target set pengembangan di 10.4 tercapai pada 3 percobaan.
+- [x] Nilai ambang dan alasan pemilihannya tercatat di laporan.
 
 ### Tahap 2: API dan database
 
