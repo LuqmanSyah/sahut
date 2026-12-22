@@ -18,18 +18,18 @@ Jalankan perintah dari `apps/widget` setelah `bun install`.
 
 **Tanpa backend dan Gemini.** `bun run mock`, lalu buka <http://localhost:5174>. State dipicu dengan kata di dalam pesan:
 
-| Kata | Yang terjadi |
-|---|---|
-| `admin` | Dialihkan ke admin |
-| `balas` | Admin membalas, setelah dialihkan |
-| `selesai` | Percakapan selesai, setelah dialihkan |
-| `gangguan` | AI tidak tersedia |
-| `batas` | Rate limit 5 detik |
-| `proses` | AI masih memproses pesan sebelumnya |
-| `gagal` | Gagal terkirim, lalu berhasil saat dikirim ulang |
-| `putus` | Koneksi putus 6 detik |
-| `lama` | Balasan datang setelah 4 detik |
-| `diam` | AI berhenti tanpa balasan |
+| Kata       | Yang terjadi                                     |
+| ---------- | ------------------------------------------------ |
+| `admin`    | Dialihkan ke admin                               |
+| `balas`    | Admin membalas, setelah dialihkan                |
+| `selesai`  | Percakapan selesai, setelah dialihkan            |
+| `gangguan` | AI tidak tersedia                                |
+| `batas`    | Rate limit 5 detik                               |
+| `proses`   | AI masih memproses pesan sebelumnya              |
+| `gagal`    | Gagal terkirim, lalu berhasil saat dikirim ulang |
+| `putus`    | Koneksi putus 6 detik                            |
+| `lama`     | Balasan datang setelah 4 detik                   |
+| `diam`     | AI berhenti tanpa balasan                        |
 
 **Dengan backend asli.** Nyalakan API dan isi dokumennya sesuai [README backend](../../backend/README.md). Pastikan `WIDGET_ORIGINS` memuat `http://localhost:5173`, jalankan `bun run dev`, lalu buka <http://localhost:5173>.
 
@@ -47,13 +47,13 @@ bun run build
 
 Diuji pada 23 Desember 2026:
 
-| Pemeriksaan | Hasil |
-|---|---|
-| Ukuran script setelah gzip | 74,8 KB |
-| Chrome, API tiruan | 17 dari 17 lulus |
-| Firefox, API tiruan | 17 dari 17 lulus |
-| axe WCAG 2.2 AA | Tidak ada pelanggaran di state yang diuji |
-| Lebar 320 px dan zoom 200% | Tidak ada gulir horizontal, kolom pesan tetap terlihat |
-| Orca di Chrome | Pesan baru, indikator mengetik, dan kesalahan dibacakan |
+| Pemeriksaan                | Hasil                                                   |
+| -------------------------- | ------------------------------------------------------- |
+| Ukuran script setelah gzip | 74,8 KB                                                 |
+| Chrome, API tiruan         | 17 dari 17 lulus                                        |
+| Firefox, API tiruan        | 17 dari 17 lulus                                        |
+| axe WCAG 2.2 AA            | Tidak ada pelanggaran di state yang diuji               |
+| Lebar 320 px dan zoom 200% | Tidak ada gulir horizontal, kolom pesan tetap terlihat  |
+| Orca di Chrome             | Pesan baru, indikator mengetik, dan kesalahan dibacakan |
 
 Belum diuji: Safari, ponsel fisik, NVDA, dan VoiceOver. Balasan admin dan status selesai baru diuji dengan API tiruan, karena dashboard dibuat di Tahap 4.
