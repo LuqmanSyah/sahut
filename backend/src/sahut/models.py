@@ -1,4 +1,5 @@
-from typing import Literal, Self
+from typing import Literal, Protocol, Self
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -41,11 +42,18 @@ class Chunk(BaseModel):
 
 class RetrievedChunk(Chunk):
     score: float
+    id: UUID | None = None
 
 
 class ChatMessage(BaseModel):
     sender: Literal["customer", "ai", "admin"]
     body: str
+
+
+class Search(Protocol):
+    async def search(
+        self, message: str, history: list[ChatMessage], top_k: int
+    ) -> list[RetrievedChunk]: ...
 
 
 class LlmOutput(BaseModel):
@@ -83,4 +91,7 @@ class Decision(BaseModel):
     llm_error: ErrorKind | None = None
     retry_error: ErrorKind | None = None
     tokens: int = 0
+    input_tokens: int = 0
+    output_tokens: int = 0
     retrieved: list[RetrievedChunk] = []
+    cited: list[RetrievedChunk] = []

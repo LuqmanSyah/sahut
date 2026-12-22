@@ -4,6 +4,8 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from sahut.cli import ask, main, parser
 from sahut.config import BACKEND, Settings
@@ -123,3 +125,39 @@ def test_dev_eval_and_report(tmp_path: Path, settings: Settings, index: Mock) ->
         with patch.object(sys, "argv", ["sahut", "report", "--run-id", "tiruan"]):
             assert main() == 0
             assert "uji CLI" in (tmp_path / "report.md").read_text()
+
+
+def test_create_admin(
+    engine: AsyncEngine,
+    database: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def create(*passwords: str) -> int:
+        answers = iter(passwords)
+        monkeypatch.setattr("sahut.cli.getpass", lambda _: next(answers))
+        monkeypatch.setattr("sahut.cli.Settings", lambda: database)
+        monkeypatch.setattr(
+            sys, "argv", ["sahut", "create-admin", "--email", " Raka@Contoh.id "]
+        )
+        return main()
+
+    assert create("pendek") == 1
+    assert create("kata-sandi-fiktif", "kata-sandi-lain!") == 1
+    assert create("kata-sandi-fiktif", "kata-sandi-fiktif") == 0
+    assert create("kata-sandi-fiktif", "kata-sandi-fiktif") == 1
+    captured = capsys.readouterr()
+    assert "sudah ada" in captured.err and "kata-sandi-fiktif" not in captured.err
+
+    async def stored() -> tuple[str, str]:
+        async with engine.connect() as connection:
+            row = (
+                await connection.execute(
+                    text("SELECT email, password_hash FROM admins")
+                )
+            ).one()
+            return row.email, row.password_hash
+
+    email, password_hash = asyncio.run(stored())
+    assert email == "raka@contoh.id"
+    assert password_hash.startswith("$argon2id$")

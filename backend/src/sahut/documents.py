@@ -16,6 +16,10 @@ PREFIXES: dict[str, DocumentType] = {
 type Counter = Callable[[str], int]
 
 
+class DocumentTooLarge(ValueError):
+    pass
+
+
 def _catalog(text: str, count: Counter, limit: int) -> Iterator[Chunk]:
     reader = csv.reader(io.StringIO(text, newline=""), strict=True)
     try:
@@ -115,7 +119,7 @@ def _sections(
             )
 
 
-def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
+def document_type(path: Path) -> DocumentType:
     kind = next(
         (
             kind
@@ -126,19 +130,33 @@ def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
     )
     if kind is None:
         raise ValueError("Awali nama dokumen dengan faq, kebijakan, atau katalog.")
-    extensions = (".csv",) if kind == "catalog" else (".md", ".txt")
-    if path.suffix.lower() not in extensions:
-        raise ValueError(f"Format dokumen harus {' atau '.join(extensions)}.")
+    return kind
+
+
+def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
+    kind = document_type(path)
     with path.open("rb") as file:
-        raw = file.read(MAX_BYTES + 1)
+        return parse_content(path.name, file.read(MAX_BYTES + 1), kind, count, limit)
+
+
+def parse_content(
+    filename: str, raw: bytes, kind: DocumentType, count: Counter, limit: int = 400
+) -> list[Chunk]:
+    extensions = (".csv",) if kind == "catalog" else (".md", ".txt")
+    if Path(filename).suffix.lower() not in extensions:
+        raise ValueError(f"Format dokumen harus {' atau '.join(extensions)}.")
     if len(raw) > MAX_BYTES:
-        raise ValueError(f"Baris {raw.count(b'\n') + 1}: ukuran dokumen melebihi 2 MB.")
+        line = raw.count(b"\n", 0, MAX_BYTES + 1) + 1
+        raise DocumentTooLarge(f"Baris {line}: ukuran dokumen melebihi 2 MB.")
     try:
         text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
     except UnicodeDecodeError as exc:
         raise ValueError(
             f"Baris {raw[: exc.start].count(b'\n') + 1}: UTF-8 tidak valid."
         ) from exc
+    if (nul := text.find("\x00")) != -1:
+        line = text.count("\n", 0, nul) + 1
+        raise ValueError(f"Baris {line}: karakter NUL tidak diizinkan.")
     if kind == "catalog":
         return list(_catalog(text, count, limit))
     return list(_sections(text, kind, count, limit))

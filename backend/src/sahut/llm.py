@@ -23,21 +23,39 @@ class LlmResult:
     calls: int
     tokens: int = 0
     retry_error: ErrorKind | None = None
+    input_tokens: int = 0
+    output_tokens: int = 0
 
 
 class LlmError(Exception):
     def __init__(
-        self, kind: ErrorKind, calls: int, tokens: int = 0, raw: str | None = None
+        self,
+        kind: ErrorKind,
+        calls: int,
+        tokens: int = 0,
+        raw: str | None = None,
+        input_tokens: int = 0,
+        output_tokens: int = 0,
     ) -> None:
         super().__init__(kind)
         self.kind = kind
         self.calls = calls
         self.tokens = tokens
         self.raw = raw
+        self.input_tokens = input_tokens
+        self.output_tokens = output_tokens
 
 
 class LlmClient(Protocol):
     async def generate(self, data: str) -> LlmResult: ...
+
+
+class DailyLimitReached(Exception):
+    pass
+
+
+class Limiter(Protocol):
+    async def wait(self) -> None: ...
 
 
 class RateLimiter:
@@ -63,7 +81,7 @@ def _http_error(code: int | None, body: object) -> ErrorKind:
 
 
 class GeminiClient:
-    def __init__(self, settings: Settings, limiter: RateLimiter | None = None) -> None:
+    def __init__(self, settings: Settings, limiter: Limiter | None = None) -> None:
         key = settings.gemini_api_key
         if not key or not key.get_secret_value().strip() or not settings.gemini_model:
             raise ValueError(
@@ -85,12 +103,21 @@ class GeminiClient:
         self.client.close()
 
     async def generate(self, data: str) -> LlmResult:
-        tokens = 0
+        tokens = input_tokens = output_tokens = 0
         kind: ErrorKind
         retry_error: ErrorKind | None = None
         for calls in (1, 2):
-            if self.limiter:
-                await self.limiter.wait()
+            if self.limiter is not None:
+                try:
+                    await self.limiter.wait()
+                except DailyLimitReached as exc:
+                    raise LlmError(
+                        "daily_quota",
+                        calls - 1,
+                        tokens,
+                        input_tokens=input_tokens,
+                        output_tokens=output_tokens,
+                    ) from exc
             raw = None
             try:
                 response = cast(
@@ -110,8 +137,18 @@ class GeminiClient:
                         automatic_continuation=False,
                     ),
                 )
-                if response.usage:
-                    tokens += response.usage.total_tokens or 0
+                if usage := response.usage:
+                    prompt = usage.total_input_tokens or 0
+                    total = usage.total_tokens
+                    if total is not None and usage.total_input_tokens is not None:
+                        generated = max(0, total - prompt)
+                    else:
+                        generated = (usage.total_output_tokens or 0) + (
+                            usage.total_thought_tokens or 0
+                        )
+                    tokens += total if total is not None else prompt + generated
+                    input_tokens += prompt
+                    output_tokens += generated
                 raw = response.output_text
                 if response.status == "completed" and raw:
                     return LlmResult(
@@ -120,6 +157,8 @@ class GeminiClient:
                         calls,
                         tokens,
                         retry_error,
+                        input_tokens,
+                        output_tokens,
                     )
                 kind = "invalid_output"
             except (ValidationError, api.APIResponseValidationError):
@@ -133,7 +172,7 @@ class GeminiClient:
             except errors.APIError as exc:
                 kind = _http_error(exc.code, exc.details)
             if calls == 2 or kind in ("request_error", "daily_quota"):
-                raise LlmError(kind, calls, tokens, raw)
+                raise LlmError(kind, calls, tokens, raw, input_tokens, output_tokens)
             retry_error = kind
             await asyncio.sleep(self.delay)
         raise AssertionError("Jumlah percobaan tidak valid.")

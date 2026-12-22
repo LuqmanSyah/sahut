@@ -47,6 +47,8 @@ class Embedder:
         ).compile()
         options = ort.SessionOptions()
         options.intra_op_num_threads = 2
+        # Arena menahan memori puncak setelah dokumen besar selesai diproses.
+        options.enable_cpu_mem_arena = False
         self.session = ort.InferenceSession(
             str(_file(settings, "model.onnx")),
             options,

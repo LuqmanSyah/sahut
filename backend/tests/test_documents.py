@@ -2,7 +2,8 @@ from pathlib import Path
 
 import pytest
 
-from sahut.documents import MAX_BYTES, parse_document
+from sahut.documents import MAX_BYTES, DocumentTooLarge, parse_content, parse_document
+from sahut.models import DocumentType
 
 HEADER = b"nama,harga,bahan,warna,ukuran,stok,catatan\n"
 ROW = b"Rok,1000,katun,hijau,M,0,"
@@ -81,3 +82,37 @@ def test_wrong_format(tmp_path: Path, name: str) -> None:
     path.write_text("tanpa judul")
     with pytest.raises(ValueError):
         parse_document(path, len)
+
+
+def test_upload_uses_selected_kind(tmp_path: Path) -> None:
+    raw = b"# Toko\r\n## Retur\r\nSyarat retur."
+    path = tmp_path / "kebijakan.md"
+    path.write_bytes(raw)
+    assert parse_content("FAQ.MD", raw, "policy", words) == parse_document(path, words)
+    (product,) = parse_content("produk.csv", HEADER + ROW, "catalog", words)
+    assert product.heading == "Rok"
+    with pytest.raises(ValueError, match="Baris 2.*token"):
+        parse_content("produk.csv", HEADER + ROW, "catalog", words, 3)
+
+
+@pytest.mark.parametrize(
+    ("name", "kind", "raw", "error"),
+    [
+        ("toko.csv", "faq", b"", "Format dokumen harus .md atau .txt"),
+        ("toko.md", "catalog", b"", "Format dokumen harus .csv"),
+        ("toko.txt", "policy", b"# Toko\n## Retur\n\xff", "Baris 3.*UTF-8"),
+        ("toko.txt", "faq", b"# Toko\r\n## Retur\rX\x00", "Baris 3.*NUL"),
+        ("toko.csv", "catalog", HEADER + ROW + b"\x00", "Baris 2.*NUL"),
+    ],
+)
+def test_invalid_upload(name: str, kind: DocumentType, raw: bytes, error: str) -> None:
+    with pytest.raises(ValueError, match=error) as exc:
+        parse_content(name, raw, kind, words)
+    assert type(exc.value) is ValueError
+
+
+def test_upload_size_limit() -> None:
+    raw = b"# Toko\n## Retur\nSyarat.".ljust(MAX_BYTES)
+    assert parse_content("toko.md", raw, "faq", words)
+    with pytest.raises(DocumentTooLarge, match="Baris 3.*2 MB"):
+        parse_content("toko.md", raw + b"x", "faq", words)
