@@ -14,6 +14,11 @@ class Encoder(Protocol):
     def encode(self, texts: list[str], *, query: bool) -> Vectors: ...
 
 
+def search_queries(message: str, history: list[ChatMessage]) -> list[str]:
+    previous = next((m.body for m in reversed(history) if m.sender == "customer"), None)
+    return [message, f"{previous} {message}"] if previous else [message]
+
+
 class Index:
     def __init__(self, chunks: list[Chunk], encoder: Encoder) -> None:
         if not chunks:
@@ -25,13 +30,7 @@ class Index:
     def search_sync(
         self, message: str, history: list[ChatMessage], top_k: int
     ) -> list[RetrievedChunk]:
-        previous = next(
-            (m.body for m in reversed(history) if m.sender == "customer"), None
-        )
-        queries = [message]
-        if previous:
-            queries.append(f"{previous} {message}")
-        vectors = self.encoder.encode(queries, query=True)
+        vectors = self.encoder.encode(search_queries(message, history), query=True)
         scores = (vectors @ self.vectors.T).max(axis=0)
         return [
             RetrievedChunk(

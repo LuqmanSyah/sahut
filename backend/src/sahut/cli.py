@@ -1,12 +1,21 @@
 import argparse
 import asyncio
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from getpass import getpass
 from pathlib import Path
 from typing import Never
 
+import psycopg
+from argon2 import PasswordHasher
 from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from .config import EVALS, Settings
+from .database import Admin, create_engine, ensure_database, migrate
+from .embedding import Embedder
 from .evaluation import (
     Dataset,
     calibrate,
@@ -16,8 +25,9 @@ from .evaluation import (
     report,
     run_directory,
 )
+from .knowledge import PgIndex, replace_documents
 from .llm import GeminiClient, RateLimiter
-from .models import ChatMessage, Decision
+from .models import ChatMessage, Decision, Search
 from .pipeline import Pipeline
 from .retrieval import build_index
 
@@ -77,6 +87,15 @@ def parser() -> Parser:
     regeneration = commands.add_parser(
         "report", help="buat ulang laporan dari hasil dan penilaian"
     )
+    for sub in (calibration, evaluation):
+        sub.add_argument(
+            "--search",
+            choices=("pgvector", "memory"),
+            default="pgvector",
+            help="tempat pencarian (bawaan pgvector)",
+        )
+    admin = commands.add_parser("create-admin", help="buat akun admin")
+    admin.add_argument("--email", required=True, help="email untuk login")
     for sub in (evaluation, regeneration):
         sub.add_argument(
             "--run-id",
@@ -138,6 +157,61 @@ async def ask(pipeline: Pipeline, question: str | None) -> int:
             ]
 
 
+@asynccontextmanager
+async def open_search(
+    settings: Settings, kind: str
+) -> AsyncIterator[tuple[Search, int]]:
+    """Muat data/documents, lalu berikan pencarian dan jumlah potongannya."""
+    if kind == "memory":
+        index = await asyncio.to_thread(build_index, settings)
+        yield index, len(index.chunks)
+        return
+    # Database terpisah agar unggahan demo tidak mengubah hasil evaluasi.
+    name = f"{settings.postgres_db}_eval"
+    await asyncio.to_thread(ensure_database, settings, name)
+    await asyncio.to_thread(migrate, settings, name)
+    encoder = await asyncio.to_thread(Embedder, settings)
+    engine = create_engine(settings, name)
+    try:
+        total = await replace_documents(engine, encoder, settings)
+        yield PgIndex(engine, encoder, settings.embedding_model), total
+    finally:
+        await engine.dispose()
+
+
+async def run_calibration(args: argparse.Namespace) -> int:
+    data = await asyncio.to_thread((EVALS / "dev.json").read_bytes)
+    async with open_search(Settings(), args.search) as (index, total):
+        await calibrate(
+            index, total, Dataset.model_validate_json(data), args.output, args.search
+        )
+    return 0
+
+
+async def create_admin(settings: Settings, email: str) -> int:
+    email = email.strip().lower()
+    if "@" not in email:
+        raise ValueError("Email tidak valid.")
+    password = getpass("Kata sandi (minimal 12 karakter): ")
+    if len(password) < 12:
+        raise ValueError("Kata sandi minimal 12 karakter.")
+    if getpass("Ulangi kata sandi: ") != password:
+        raise ValueError("Kata sandi tidak sama.")
+    await asyncio.to_thread(migrate, settings)
+    engine = create_engine(settings)
+    try:
+        async with AsyncSession(engine) as session, session.begin():
+            session.add(
+                Admin(email=email, password_hash=PasswordHasher().hash(password))
+            )
+    except IntegrityError as exc:
+        raise ValueError("Akun admin dengan email itu sudah ada.") from exc
+    finally:
+        await engine.dispose()
+    print("Akun admin dibuat.")
+    return 0
+
+
 async def run(args: argparse.Namespace) -> int:
     if args.command == "eval":
         if args.set == "final" and not args.allow_final:
@@ -162,12 +236,18 @@ async def run(args: argparse.Namespace) -> int:
         directory = run_directory(args.run_id)
         data = await asyncio.to_thread((EVALS / f"{args.set}.json").read_bytes)
         evaluation = await asyncio.to_thread(
-            prepare_run, directory, settings, data, args.attempts, args.threshold_note
+            prepare_run,
+            directory,
+            settings,
+            data,
+            args.attempts,
+            args.threshold_note,
+            search=args.search,
         )
-        pipeline = Pipeline(
-            settings, await asyncio.to_thread(build_index, settings), client
-        )
-        status = await evaluate(directory, evaluation, pipeline)
+        async with open_search(settings, args.search) as (index, _):
+            status = await evaluate(
+                directory, evaluation, Pipeline(settings, index, client)
+            )
         print("Hasil evaluasi di", directory)
         if status:
             print(
@@ -187,14 +267,19 @@ def main() -> int:
             print("Laporan diperbarui di", directory / "report.md")
             return 0
         if args.command == "calibrate":
-            dataset = Dataset.model_validate_json((EVALS / "dev.json").read_bytes())
-            calibrate(build_index(Settings()), dataset, args.output)
-            return 0
+            return asyncio.run(run_calibration(args))
+        if args.command == "create-admin":
+            return asyncio.run(create_admin(Settings(), args.email))
         return asyncio.run(run(args))
     except ValidationError:
         print("Konfigurasi atau data tidak sesuai skema.", file=sys.stderr)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
+    except (OperationalError, psycopg.OperationalError):
+        print(
+            "Database tidak dapat dihubungi. Jalankan: docker compose up -d db",
+            file=sys.stderr,
+        )
     except OSError:
         print(
             "Berkas tidak dapat dibaca atau ditulis. Periksa lokasi dan izin.",

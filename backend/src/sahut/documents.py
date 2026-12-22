@@ -119,7 +119,7 @@ def _sections(
             )
 
 
-def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
+def document_type(path: Path) -> DocumentType:
     kind = next(
         (
             kind
@@ -130,6 +130,11 @@ def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
     )
     if kind is None:
         raise ValueError("Awali nama dokumen dengan faq, kebijakan, atau katalog.")
+    return kind
+
+
+def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
+    kind = document_type(path)
     with path.open("rb") as file:
         return parse_content(path.name, file.read(MAX_BYTES + 1), kind, count, limit)
 

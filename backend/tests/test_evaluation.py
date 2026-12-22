@@ -235,10 +235,8 @@ def test_keywords_and_all_sources(chunk: RetrievedChunk) -> None:
 
 
 def test_calibration(tmp_path: Path, index: Mock, chunk: RetrievedChunk) -> None:
-    index.chunks = [chunk]
-    index.search_sync.return_value = [chunk]
     path = tmp_path / "calibration.json"
-    calibrate(index, Dataset.model_validate_json(DATA), path)
+    asyncio.run(calibrate(index, 1, Dataset.model_validate_json(DATA), path))
     output = json.loads(path.read_text())
     assert len(output["cases"]) == 30 and output["total_answered"] == 18
     assert output["summary"]["handoff"]["median"] == chunk.score

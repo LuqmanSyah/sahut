@@ -14,9 +14,8 @@ from pydantic import BaseModel
 from . import prompt
 from .config import DOCUMENTS, EVALS, Settings
 from .documents import PREFIXES
-from .models import ChatMessage, Decision, RetrievedChunk
+from .models import ChatMessage, Decision, RetrievedChunk, Search
 from .pipeline import Pipeline
-from .retrieval import Index
 
 
 class Source(BaseModel):
@@ -77,13 +76,19 @@ def keywords_match(groups: list[list[str]], answer: str) -> bool:
     return all(any(matches(word) for word in group) for group in groups)
 
 
-def calibrate(index: Index, dataset: Dataset, output: Path | None = None) -> None:
+async def calibrate(
+    index: Search,
+    total_chunks: int,
+    dataset: Dataset,
+    output: Path | None = None,
+    search: str = "memory",
+) -> None:
     rows = []
     scores: dict[str, list[float]] = {"answered": [], "handoff": []}
     hits = 0
     print("ID     Skor teratas   Peringkat sumber acuan")
     for case in dataset.cases:
-        chunks = index.search_sync(case.question, case.history, len(index.chunks))
+        chunks = await index.search(case.question, case.history, total_chunks)
         score = chunks[0].score
         expected = case.expected
         positions = ranks(expected, chunks)
@@ -99,6 +104,7 @@ def calibrate(index: Index, dataset: Dataset, output: Path | None = None) -> Non
                 "outcome": expected.outcome,
                 "top_score": score,
                 "ranks": positions,
+                "top": [[c.label, c.score] for c in chunks[:6]],
             }
         )
     summary = {}
@@ -120,6 +126,7 @@ def calibrate(index: Index, dataset: Dataset, output: Path | None = None) -> Non
         output.write_text(
             json.dumps(
                 {
+                    "search": search,
                     "cases": rows,
                     "summary": summary,
                     "hit_at_6": hits,
@@ -148,17 +155,30 @@ class Run(BaseModel):
     failures: list[Result] = []
 
 
+_UNRELATED = (
+    "cli.py",
+    "evaluation.py",
+    "budget.py",
+    "hours.py",
+    "limits.py",
+    "privacy.py",
+)
+
+
 def _code_hash() -> str:
     """Sidik kode yang memengaruhi jawaban, agar hasil dua versi tidak tercampur."""
     digest = hashlib.sha256()
     for path in sorted(Path(__file__).parent.glob("*.py")):
-        if path.name not in ("cli.py", "evaluation.py"):
+        if path.name not in _UNRELATED:
             digest.update(path.name.encode() + path.read_bytes())
     return digest.hexdigest()
 
 
 def fingerprint(
-    settings: Settings, data: bytes, directory: Path = DOCUMENTS
+    settings: Settings,
+    data: bytes,
+    directory: Path = DOCUMENTS,
+    search: str = "memory",
 ) -> dict[str, str | int | float | None]:
     documents = hashlib.sha256()
     for path in sorted(directory.iterdir()):
@@ -166,6 +186,7 @@ def fingerprint(
             documents.update(path.name.encode())
             documents.update(hashlib.sha256(path.read_bytes()).digest())
     return {
+        "search": search,
         "model": settings.gemini_model,
         "prompt_version": prompt.PROMPT_VERSION,
         "prompt_hash": hashlib.sha256(Path(prompt.__file__).read_bytes()).hexdigest(),
@@ -198,8 +219,9 @@ def prepare_run(
     attempts: int | None,
     note: str | None,
     documents: Path = DOCUMENTS,
+    search: str = "memory",
 ) -> Run:
-    config = fingerprint(settings, data, documents)
+    config = fingerprint(settings, data, documents, search)
     if (directory / "results.json").exists():
         run = load_run(directory)
         if run.fingerprint != config:
@@ -381,6 +403,7 @@ def report(directory: Path, run: Run) -> None:
         f"- Tanggal: {run.date}",
         f"- Model: {config['model']}",
         f"- Versi prompt: {config['prompt_version']}",
+        f"- Pencarian: {config.get('search', 'memory')}",
         f"- Ambang: {config['threshold']} ({run.threshold_note})",
         f"- Panggilan LLM: {sum(r.decision.llm_calls for r in all_results)}",
         f"- Dicoba ulang lalu berhasil: {', '.join(f'{k} {n}' for k, n in retries.items()) or 'tidak ada'}",
