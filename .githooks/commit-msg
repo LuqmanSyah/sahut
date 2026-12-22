@@ -1,0 +1,2 @@
+#!/bin/sh
+sed -i -E '/^(co-authored-by|made-with):/Id; /generated with.*claude code/Id' "$1"

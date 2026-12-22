@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+build/
+dist/
+.react-router/
+.venv/
+__pycache__/
+.pytest_cache/
+.claude/settings.local.json
