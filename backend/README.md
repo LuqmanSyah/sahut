@@ -57,7 +57,7 @@ Ketik `/keluar` untuk mengakhiri sesi interaktif. Setelah pengalihan, sesi dimul
 
 `ask` mencari di memori sehingga tidak membutuhkan database. `calibrate` dan `eval` mencari dengan pgvector. Keduanya memuat ulang `data/documents/` ke database terpisah, `sahut_eval`, sehingga dokumen yang diunggah lewat API tidak memengaruhi hasil. Tambahkan `--search memory` untuk membandingkan dengan pencarian di memori.
 
-Kalibrasi mengukur pencarian pada 30 kasus dev tanpa Gemini. Model E5 memakai cache Hugging Face terlebih dahulu. Untuk bekerja tanpa jaringan, siapkan kedua berkas ONNX dan tokenizer di cache lalu atur `HF_HUB_OFFLINE=1`. Perintah `ask` dan `eval` membutuhkan akses Gemini.
+Kalibrasi mengukur pencarian pada 31 kasus dev tanpa Gemini. Model E5 memakai cache Hugging Face terlebih dahulu. Untuk bekerja tanpa jaringan, siapkan kedua berkas ONNX dan tokenizer di cache lalu atur `HF_HUB_OFFLINE=1`. Perintah `ask` dan `eval` membutuhkan akses Gemini.
 
 ## Evaluasi
 

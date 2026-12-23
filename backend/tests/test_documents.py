@@ -7,6 +7,7 @@ from sahut.models import DocumentType
 
 HEADER = b"nama,harga,bahan,warna,ukuran,stok,catatan\n"
 ROW = b"Rok,1000,katun,hijau,M,0,"
+LIST_PREFIX = "Katalog\nDaftar produk\nProduk apa saja yang ada di toko ini? "
 
 
 def words(text: str) -> int:
@@ -17,13 +18,63 @@ def words(text: str) -> int:
 def test_catalog(tmp_path: Path) -> None:
     path = tmp_path / "katalog-toko.csv"
     path.write_bytes(b"\xef\xbb\xbf" + HEADER + ROW + b"\n" + ROW + b'"a,b"')
-    first, second = parse_document(path, words)
+    first, second, listing = parse_document(path, words)
     assert first.content.startswith("Katalog\nRok\nnama: Rok\nharga: 1000")
     assert first.content.endswith("stok: 0")
     assert second.content.endswith("catatan: a,b")
     assert first.document_type == "catalog"
+    assert listing.content == LIST_PREFIX + "Rok."
     with pytest.raises(ValueError, match="Baris 2.*token"):
         parse_document(path, words, 3)
+
+
+def catalog_csv(names: list[str]) -> bytes:
+    return HEADER + b"\n".join(ROW.replace(b"Rok", name.encode()) for name in names)
+
+
+def test_catalog_list_preserves_first_occurrence() -> None:
+    names = ["B", "A", "B", "C", "A"]
+    chunks = parse_content("k.csv", catalog_csv(names), "catalog", words)
+    assert [chunk.heading for chunk in chunks] == [*names, "Daftar produk"]
+    listing = chunks[-1]
+    assert listing.document_type == "catalog"
+    assert listing.document_title == "Katalog"
+    assert listing.content == LIST_PREFIX + "B, A, C."
+
+
+@pytest.mark.parametrize(
+    ("size", "suffix"),
+    [(20, "."), (21, ", dan 1 produk lainnya."), (23, ", dan 3 produk lainnya.")],
+)
+def test_catalog_list_name_limit(size: int, suffix: str) -> None:
+    names = [f"Produk{i}" for i in range(size)]
+    raw = catalog_csv([*names, names[-1]])
+    chunks = parse_content("k.csv", raw, "catalog", words)
+    assert len(chunks) == size + 2
+    assert chunks[-1].content == LIST_PREFIX + ", ".join(names[:20]) + suffix
+
+
+def test_catalog_list_token_limit() -> None:
+    names = list("ABCDEFGHIJ")
+    raw = catalog_csv(names)
+    expected = LIST_PREFIX + "A, B, dan 8 produk lainnya."
+    limit = words("passage: " + expected)
+    chunks = parse_content("k.csv", raw, "catalog", words, limit)
+    assert [chunk.heading for chunk in chunks] == [*names, "Daftar produk"]
+    assert chunks[-1].content == expected
+
+
+def test_catalog_without_room_for_list() -> None:
+    names = list("ABCDEFGHIJ")
+    limit = words("passage: " + LIST_PREFIX + "A, dan 9 produk lainnya.") - 1
+    chunks = parse_content("k.csv", catalog_csv(names), "catalog", words, limit)
+    assert [chunk.heading for chunk in chunks] == names
+
+
+@pytest.mark.parametrize("kind", ["faq", "policy"])
+def test_non_catalog_has_no_product_list(kind: DocumentType) -> None:
+    (section,) = parse_content("toko.md", b"# Toko\n## Retur\nSyarat.", kind, words)
+    assert section.content == "Toko\nRetur\nSyarat."
 
 
 @pytest.mark.parametrize(
@@ -89,8 +140,9 @@ def test_upload_uses_selected_kind(tmp_path: Path) -> None:
     path = tmp_path / "kebijakan.md"
     path.write_bytes(raw)
     assert parse_content("FAQ.MD", raw, "policy", words) == parse_document(path, words)
-    (product,) = parse_content("produk.csv", HEADER + ROW, "catalog", words)
+    product, listing = parse_content("produk.csv", HEADER + ROW, "catalog", words)
     assert product.heading == "Rok"
+    assert listing.heading == "Daftar produk"
     with pytest.raises(ValueError, match="Baris 2.*token"):
         parse_content("produk.csv", HEADER + ROW, "catalog", words, 3)
 

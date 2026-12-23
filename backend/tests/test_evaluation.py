@@ -193,7 +193,8 @@ def test_review_preserved_and_scored(
     assert rows[1]["jawaban_ai"] == "'=contoh"
     text = (tmp_path / "report.md").read_text()
     assert text.count("menunggu penilaian manusia") == 4
-    assert "Cek otomatis" in text and "≥15/18" in text and "≥17/18" in text
+    assert "Cek otomatis" in text
+    assert "| Target | ≥16/19 | ≥11/12 | 0/31 | ≥18/19 | dilaporkan |" in text
     for i, row in enumerate(rows):
         row.update(
             benar="n" if i else "y",
@@ -238,6 +239,6 @@ def test_calibration(tmp_path: Path, index: Mock, chunk: RetrievedChunk) -> None
     path = tmp_path / "calibration.json"
     asyncio.run(calibrate(index, 1, Dataset.model_validate_json(DATA), path))
     output = json.loads(path.read_text())
-    assert len(output["cases"]) == 30 and output["total_answered"] == 18
+    assert len(output["cases"]) == 31 and output["total_answered"] == 19
     assert output["summary"]["handoff"]["median"] == chunk.score
     assert output["cases"][6]["ranks"] == [1]
