@@ -609,6 +609,42 @@
         "sources": [],
         "keywords": []
       }
+    },
+    {
+      "id": "D-31",
+      "question": "produk disini ada apa saja",
+      "history": [],
+      "expected": {
+        "outcome": "answered",
+        "answer": "Kemeja Linen Sore, Kaos Katun Rembulan, Celana Kulot Jingga, Rok Plisket Kala, Outer Rajut Petang, dan Dress Midi Layung",
+        "reasons": [],
+        "sources": [
+          {
+            "document": "katalog",
+            "heading": "Daftar produk"
+          }
+        ],
+        "keywords": [
+          [
+            "linen sore"
+          ],
+          [
+            "rembulan"
+          ],
+          [
+            "kulot jingga"
+          ],
+          [
+            "plisket kala"
+          ],
+          [
+            "rajut petang"
+          ],
+          [
+            "midi layung"
+          ]
+        ]
+      }
     }
   ]
 }

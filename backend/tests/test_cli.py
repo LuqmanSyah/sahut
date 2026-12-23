@@ -117,8 +117,8 @@ def test_dev_eval_and_report(tmp_path: Path, settings: Settings, index: Mock) ->
         with patch.object(sys, "argv", args):
             assert main() == 0
             run = load_run(tmp_path)
-            assert len(run.results) == 90 and run.failures == []
-            assert len({(r.id, r.attempt) for r in run.results}) == 90
+            assert len(run.results) == 93 and run.failures == []
+            assert len({(r.id, r.attempt) for r in run.results}) == 93
             assert run.threshold_note == "uji CLI"
             first = client.generate.await_count
             assert main() == 0 and client.generate.await_count == first

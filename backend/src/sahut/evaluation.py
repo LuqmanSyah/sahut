@@ -390,7 +390,7 @@ def report(directory: Path, run: Run) -> None:
     positives = sum(c.expected.outcome == "answered" for c in cases)
     negatives = len(cases) - positives
     targets = (
-        ("≥15/18", "≥11/12", "0/30", "≥17/18")
+        ("≥16/19", "≥11/12", "0/31", "≥18/19")
         if run.dataset.name == "dev"
         else ("≥24/30", "≥18/20", "0/50", "dilaporkan")
     )
