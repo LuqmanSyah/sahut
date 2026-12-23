@@ -15,6 +15,10 @@ docker compose exec api sahut create-admin --email raka@contoh.id
 
 Buka <http://localhost:8000/docs>. Langkah demo ada di [backend/README.md](backend/README.md). Saat pertama kali menyala, API mengunduh model embedding sekitar 470 MB.
 
+## Mencoba widget
+
+Butuh Bun. Dari `apps/widget`, jalankan `bun install` lalu `bun run mock`, dan buka <http://localhost:5174>. Demo ini memakai API tiruan. Cara memakai backend asli ada di [apps/widget/README.md](apps/widget/README.md).
+
 ## Setelah clone
 
 Aktifkan git hook proyek ini:

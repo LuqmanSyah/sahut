@@ -1,0 +1,278 @@
+@font-face {
+  font-family: "Familjen Grotesk";
+  src: url("/fonts/familjen-grotesk.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+:root {
+  --night: #26233f;
+  --mist: #f3f2f7;
+  --cloth: #6b6785;
+  --sunset: #f2a541;
+  --bone: #f7f5e9;
+  --sage: #adc3a6;
+  --black: #17171b;
+  --white: white;
+  --clay: #d77b58;
+  --mocha: #ba927c;
+  --cream: #f7e4c4;
+  --brown: #704638;
+  --maroon: #a73750;
+  --navy: #192851;
+  font:
+    100% / 1.5 "Familjen Grotesk",
+    system-ui,
+    sans-serif;
+  color: var(--night);
+  background: white;
+  scroll-padding-block: 1rem 7rem;
+}
+
+body,
+h1,
+h2,
+h3,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+.wrap {
+  width: min(90%, 74rem);
+  margin-inline: auto;
+}
+
+:focus-visible {
+  outline: 3px solid var(--night);
+  outline-offset: 4px;
+}
+
+.skip {
+  position: absolute;
+  top: 1rem;
+  left: 5%;
+  padding: 0.6rem 1rem;
+  background: white;
+  color: var(--night);
+}
+
+.skip:not(:focus) {
+  transform: translateY(-150%);
+}
+
+header {
+  background: var(--night);
+  color: white;
+  padding-block: clamp(2rem, 4vw, 4rem) 2rem;
+}
+
+.intro,
+h1,
+.colors,
+.colors span {
+  display: flex;
+  align-items: center;
+}
+
+.intro {
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+}
+
+header p {
+  max-width: 23rem;
+  color: var(--mist);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+h1 {
+  gap: 0.3em;
+  font-size: clamp(1.8rem, 4vw, 3.5rem);
+}
+
+h1 svg {
+  width: 0.95em;
+  color: var(--sunset);
+}
+
+.definitions {
+  position: absolute;
+}
+
+nav {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  row-gap: 1.75rem;
+}
+
+nav a {
+  position: relative;
+  padding-bottom: 0.5rem;
+  text-align: center;
+  color: white;
+  font-size: 1.1rem;
+  text-underline-offset: 0.3em;
+  text-decoration-color: #aaa6bc;
+}
+
+nav a::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  margin-top: 6%;
+  height: 4px;
+  background: #b7afc9;
+}
+
+nav svg {
+  position: relative;
+  display: block;
+  width: 100%;
+  transform-origin: 50% 5%;
+}
+
+nav a:is(:hover, :focus-visible) {
+  color: var(--sunset);
+  text-decoration-color: currentColor;
+  outline-color: currentColor;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  nav svg {
+    transition: transform 200ms ease;
+  }
+
+  nav a:is(:hover, :focus-visible) svg {
+    transform: rotate(-4deg);
+  }
+}
+
+section {
+  padding-block: 3rem;
+}
+
+h2 {
+  font-size: 2rem;
+  margin-bottom: 1.5rem;
+}
+
+h3 {
+  font-size: 1.3rem;
+  margin-bottom: 0.45rem;
+}
+
+article,
+dl,
+.columns {
+  display: grid;
+  gap: 1rem;
+}
+
+article {
+  grid-template-columns: 1fr 3fr;
+  padding-block: 1.6rem;
+  border-top: 1px solid #dcdbe5;
+}
+
+article:target {
+  background: var(--mist);
+  box-shadow: 0 0 0 0.5rem var(--mist);
+  border-color: var(--night);
+}
+
+article p {
+  font-size: 1.125rem;
+  font-weight: 500;
+}
+
+dl {
+  grid-template-columns: 1fr 1.3fr 1.6fr;
+}
+
+dt,
+footer {
+  color: var(--cloth);
+}
+
+dt {
+  margin-bottom: 0.35rem;
+}
+
+.colors {
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+}
+
+.colors span::before {
+  content: "";
+  width: 1em;
+  height: 1em;
+  margin-right: 0.4em;
+  border-radius: 50%;
+  border: 1px solid var(--cloth);
+  background: var(--sample);
+}
+
+.policies {
+  background: var(--mist);
+}
+
+.columns {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 2rem;
+}
+
+p + p {
+  margin-top: 0.75rem;
+}
+
+footer {
+  padding-block: 2rem 8rem;
+}
+
+@media (max-width: 65rem) {
+  article {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 52rem) {
+  .intro {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-width: 28rem;
+    margin-inline: auto;
+  }
+
+  .columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 42rem) {
+  dl {
+    grid-template-columns: 1fr;
+    gap: 0.6rem;
+  }
+
+  dt {
+    margin-bottom: 0;
+  }
+
+  nav a {
+    font-size: 1rem;
+  }
+}

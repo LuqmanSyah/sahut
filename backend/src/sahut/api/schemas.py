@@ -58,6 +58,7 @@ class ConversationOut(BaseModel):
 class WidgetConfig(BaseModel):
     greeting: str
     notice: str
+    example_questions: list[str]
     message_max_chars: int
     business_hours: BusinessHours
 

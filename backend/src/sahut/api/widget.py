@@ -26,6 +26,11 @@ async def config(services: ServicesDep) -> WidgetConfig:
             "Lemari Senja adalah toko fiktif untuk demo. "
             "Jangan memasukkan data pribadi di chat ini."
         ),
+        example_questions=[
+            "Berapa harga Kemeja Linen Sore?",
+            "Bagaimana cara menukar ukuran?",
+            "Berapa lama pengiriman ke luar Pulau Jawa?",
+        ],
         message_max_chars=services.settings.message_max_chars,
         business_hours=business_hours(services.settings),
     )

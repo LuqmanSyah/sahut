@@ -792,7 +792,7 @@ Semua endpoint memakai awalan `/api/v1`. Waktu ditulis dalam ISO 8601 UTC.
 
 | Metode | Path | Fungsi | FR |
 |---|---|---|---|
-| `GET` | `/widget/config` | Sapaan, jam kerja, batas panjang pesan, dan pemberitahuan demo | FR-04, FR-21 |
+| `GET` | `/widget/config` | Sapaan, 3 contoh pertanyaan, jam kerja, batas panjang pesan, dan pemberitahuan demo | FR-04, FR-21 |
 | `POST` | `/widget/conversations` | Membuat percakapan beserta pesan pertama | FR-04, FR-05 |
 | `GET` | `/widget/conversation?after_seq=12` | Status dan pesan setelah urutan tertentu | FR-04, FR-15 |
 | `POST` | `/widget/conversation/messages` | Mengirim pesan berikutnya | FR-05 |
@@ -1200,10 +1200,10 @@ Setiap tahap bisa dijalankan dan didemokan sendiri. Sesuai BRD, semua Must disel
 
 **Selesai jika:**
 
-- [ ] Widget terpasang di halaman HTML biasa hanya dengan satu tag `<script>`.
-- [ ] State di 9.2 bisa ditunjukkan, kecuali yang membutuhkan balasan admin.
-- [ ] Ukuran script memenuhi NF-05.
-- [ ] Widget lulus pemeriksaan keyboard, pembaca layar, dan lebar 320 px.
+- [x] Widget terpasang di halaman HTML biasa hanya dengan satu tag `<script>`.
+- [x] State di 9.2 bisa ditunjukkan, kecuali yang membutuhkan balasan admin.
+- [x] Ukuran script memenuhi NF-05.
+- [x] Widget lulus pemeriksaan keyboard, pembaca layar, dan lebar 320 px.
 
 ### Tahap 4: Dashboard dan pengalihan ke admin
 
@@ -1291,6 +1291,16 @@ Rincian berikut diputuskan saat Tahap 2, pada 22 Desember 2026.
 | Q-11 | Bagaimana batas 80% dan 90% di FR-19 dihitung? | Semua panggilan berhenti di 80% kuota harian. Panggilan untuk menjawab berhenti di 90% dari batas itu, yaitu 72% kuota. |
 | Q-12 | Apakah evaluasi masuk hitungan harian aplikasi? | Tidak. Evaluasi dijalankan terpisah dari jam demo (RT-04). |
 | Q-13 | Bagaimana dengan permintaan tanpa header `Origin`? | `POST` dan WebSocket ditolak. `GET` diterima, karena browser tidak mengirim `Origin` pada `GET` ke domain yang sama. |
+
+Rincian berikut diputuskan saat Tahap 3, pada 23 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-14 | Dari mana 3 contoh pertanyaan di widget? | Dari `example_questions` di `/widget/config`. Contoh yang diklik langsung terkirim. |
+| Q-15 | Bagaimana widget tahu AI sedang memproses pesan pertama, padahal event `ai.typing` terkirim sebelum widget punya token? | Dari status percakapan dan pengirim pesan terakhir. Jika 30 detik tanpa balasan, widget memeriksa lewat REST lalu mengaktifkan tombol kirim lagi. |
+| Q-16 | Apa yang terjadi pada tulisan yang ditolak dengan `401`, `409`, `422`, atau `429`? | Kembali ke kolom pesan. |
+| Q-17 | Kapan widget mulai memeriksa pesan lewat REST setiap 10 detik? | Setelah 3 kali gagal menyambung. Widget tetap mencoba menyambung. |
+| Q-18 | Di mana token percakapan disimpan? | Di `localStorage` domain toko. Script lain di halaman toko bisa membacanya. |
 
 Yang masih terbuka:
 
