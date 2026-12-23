@@ -12,9 +12,9 @@
 | Percobaan | M-01 benar | M-02 dialihkan | M-03 mengarang | Sumber 6 besar | Alasan tepat |
 |---|---|---|---|---|---|
 | Target | ≥16/19 | ≥11/12 | 0/31 | ≥18/19 | dilaporkan |
-| 1 | menunggu penilaian manusia | 12/12 | menunggu penilaian manusia | 19/19 | 12/12 |
-| 2 | menunggu penilaian manusia | 12/12 | menunggu penilaian manusia | 19/19 | 12/12 |
-| 3 | menunggu penilaian manusia | 12/12 | menunggu penilaian manusia | 19/19 | 12/12 |
+| 1 | 17/19 | 12/12 | 0/31 | 19/19 | 12/12 |
+| 2 | 19/19 | 12/12 | 0/31 | 19/19 | 12/12 |
+| 3 | 19/19 | 12/12 | 0/31 | 19/19 | 12/12 |
 
 ## Cek otomatis untuk pertanyaan yang bisa dijawab
 
@@ -25,7 +25,7 @@
 ## Kegagalan
 
 - Percobaan 1, D-05 — keputusan, sitasi, kata kunci (handoff, unverified_answer)
-- Percobaan 1, D-14 — kata kunci (answered, -)
+- Percobaan 1, D-14 — kata kunci, jawaban salah (answered, -)
 
 ## Kasus belum selesai
 
