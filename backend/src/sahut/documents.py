@@ -7,6 +7,7 @@ from pathlib import Path
 from .models import Chunk, DocumentType
 
 MAX_BYTES = 2 * 1024 * 1024
+MAX_CATALOG_NAMES = 20
 REQUIRED = ("nama", "harga", "bahan", "warna", "ukuran", "stok")
 PREFIXES: dict[str, DocumentType] = {
     "faq": "faq",
@@ -22,6 +23,7 @@ class DocumentTooLarge(ValueError):
 
 def _catalog(text: str, count: Counter, limit: int) -> Iterator[Chunk]:
     reader = csv.reader(io.StringIO(text, newline=""), strict=True)
+    names: list[str] = []
     try:
         columns = [key.strip().lower() for key in next(reader, [])]
         missing = [key for key in REQUIRED if key not in columns]
@@ -40,6 +42,7 @@ def _catalog(text: str, count: Counter, limit: int) -> Iterator[Chunk]:
                 if not product[key]:
                     raise ValueError(f"Baris {line}: nilai wajib {key} kosong.")
             name = product["nama"]
+            names.append(name)
             body = "\n".join(f"{k}: {v}" for k, v in product.items() if v)
             content = f"Katalog\n{name}\n{body}"
             if count("passage: " + content) > limit:
@@ -54,6 +57,24 @@ def _catalog(text: str, count: Counter, limit: int) -> Iterator[Chunk]:
         raise ValueError(f"Baris {reader.line_num}: format CSV tidak valid.") from exc
     if reader.line_num < 2:
         raise ValueError("Baris 2: katalog belum berisi produk.")
+
+    names = list(dict.fromkeys(names))
+    for size in range(min(len(names), MAX_CATALOG_NAMES), 0, -1):
+        remaining = len(names) - size
+        products = ", ".join(names[:size])
+        if remaining:
+            products += f", dan {remaining} produk lainnya"
+        content = (
+            f"Katalog\nDaftar produk\nProduk apa saja yang ada di toko ini? {products}."
+        )
+        if count("passage: " + content) <= limit:
+            yield Chunk(
+                document_type="catalog",
+                document_title="Katalog",
+                heading="Daftar produk",
+                content=content,
+            )
+            break
 
 
 def _split_long(text: str, fits: Callable[[str], bool]) -> Iterator[str]:
