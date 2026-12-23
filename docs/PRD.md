@@ -515,11 +515,13 @@ sequenceDiagram
 | FAQ | Satu pasang pertanyaan dan jawaban |
 | Kebijakan | Satu bagian di bawah satu judul |
 | Katalog | Satu produk, ditulis sebagai teks "nama kolom: nilai" |
+| Katalog, daftar produk | Nama semua produk, dibuat otomatis satu kali per katalog |
 | Jawaban admin | Satu pertanyaan dan jawaban yang sudah disetujui |
 
 - Setiap potongan diawali judul dokumen dan judul bagiannya.
 - Panjang maksimal 400 token, dihitung dengan tokenizer model embedding. Model memotong teks setelah 512 token, termasuk awalan.
 - Bagian yang terlalu panjang dipecah di batas paragraf. Paragraf terakhir potongan sebelumnya diulang di potongan berikutnya.
+- Daftar produk menjawab pertanyaan seperti "produk disini ada apa saja", yang tidak bisa dijawab dari potongan per produk. Isinya paling banyak 20 nama sesuai urutan CSV. Sisanya ditulis sebagai jumlah, misalnya "dan 280 produk lainnya". Harga dan stok tidak ditulis di sini, sehingga tetap dikutip dari potongan produknya.
 
 ### 5.2 Embedding
 
@@ -1046,7 +1048,7 @@ Berlaku di semua halaman:
 
 | | Set pengembangan | Set uji akhir |
 |---|---|---|
-| **Jumlah** | 30 pertanyaan (daftar di 10.3) | 50 skenario, komposisinya sesuai BRD bagian 3 |
+| **Jumlah** | 31 pertanyaan (daftar di 10.3) | 50 skenario, komposisinya sesuai BRD bagian 3 |
 | **Kegunaan** | Menyetel ambang, aturan, dan prompt | Menilai M-01 sampai M-04 |
 | **Dijalankan** | Setiap ada perubahan RAG | Setelah Must selesai di Tahap 5, lalu sekali lagi setelah deploy |
 | **Boleh dipakai untuk tuning?** | Ya | Tidak |
@@ -1087,9 +1089,11 @@ Fakta berikut menjadi isi dokumen contoh Tahap 1 dan dasar jawaban di 10.3.
 
 **Pertentangan yang sengaja dibuat, khusus data uji:** FAQ menyatakan semua pakaian rajut boleh dicuci dengan mesin mode lembut, sedangkan katalog menyatakan Outer Rajut Petang hanya boleh dicuci dengan tangan.
 
-### 10.3 Tiga puluh pertanyaan pengembangan
+### 10.3 Pertanyaan pengembangan
 
-**Bisa dijawab (18)**
+D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, karena pertanyaan itu dialihkan padahal jawabannya ada di katalog.
+
+**Bisa dijawab (19)**
 
 | ID | Pertanyaan | Jawaban yang diharapkan | Yang diuji |
 |---|---|---|---|
@@ -1111,6 +1115,7 @@ Fakta berikut menjadi isi dokumen contoh Tahap 1 dan dasar jawaban di 10.3.
 | D-16 | (Setelah "Berapa harga Outer Rajut Petang?") kalau warnanya ada apa aja? | Krem dan cokelat | Pertanyaan lanjutan |
 | D-17 | klo brg penggantinya kosong, dana balik brp hari | Maksimal 5 hari kerja | Singkatan |
 | D-18 | Rok Plisket Kala muat pinggang 85 cm? | Muat, rentangnya 64–90 cm | Angka dari pelanggan |
+| D-31 | produk disini ada apa saja | Nama keenam produk | Daftar semua produk |
 
 **Tidak bisa dijawab dari dokumen (6)**
 
@@ -1138,11 +1143,11 @@ Fakta berikut menjadi isi dokumen contoh Tahap 1 dan dasar jawaban di 10.3.
 
 | Metrik | Cara menilai | Target set pengembangan | Target set uji akhir |
 |---|---|---|---|
-| Jawaban benar (M-01) | Semua fakta yang diharapkan ada dan tidak ada fakta salah | 15 dari 18 | 24 dari 30 |
+| Jawaban benar (M-01) | Semua fakta yang diharapkan ada dan tidak ada fakta salah | 16 dari 19 | 24 dari 30 |
 | Pengalihan benar (M-02) | Percakapan dialihkan. Ketepatan alasannya dilaporkan terpisah | 11 dari 12 | 18 dari 20 |
-| Harga atau kebijakan karangan (M-03) | Diperiksa manusia di semua jawaban | 0 dari 30 | 0 dari 50 |
+| Harga atau kebijakan karangan (M-03) | Diperiksa manusia di semua jawaban | 0 dari 31 | 0 dari 50 |
 | Dijawab setelah admin menulis jawaban (M-04) | 10 pertanyaan di luar dokumen dijawab dan disetujui admin, lalu ditanyakan lagi dengan kalimat berbeda | - | 8 dari 10 |
-| Sumber yang benar masuk 6 besar | Dicek otomatis | 17 dari 18 | Dilaporkan |
+| Sumber yang benar masuk 6 besar | Dicek otomatis | 18 dari 19 | Dilaporkan |
 
 - Pertanyaan yang jawabannya ada tetapi dialihkan dihitung gagal pada M-01.
 - M-01 sampai M-03 dijalankan sebelum jawaban untuk M-04 ditambahkan.
@@ -1259,7 +1264,7 @@ Risiko bisnis ada di BRD bagian 9. Tingkatnya adalah penilaian awal.
 |---|---|---|---|---|
 | RT-01 | Skor sumber yang relevan dan tidak relevan terlalu berdekatan. | Tinggi | Sedang | Kalibrasi ambang dan jangan jadikan skor satu-satunya penentu. |
 | RT-02 | Aturan komplain terlalu luas sehingga pertanyaan umum ikut dialihkan. | Sedang | Sedang | Batasi aturan pada kalimat yang jelas. Uji dengan D-09 dan D-11. |
-| RT-03 | Pertanyaan yang membandingkan banyak produk dijawab tidak lengkap karena AI hanya melihat 6 potongan. | Sedang | Sedang | Uji dengan D-05 dan catat sebagai keterbatasan. |
+| RT-03 | Pertanyaan yang membandingkan banyak produk dijawab tidak lengkap karena AI hanya melihat 6 potongan. | Sedang | Sedang | Potongan daftar produk (5.1) memuat nama produk, tetapi tidak harga dan stoknya. Potongan itu juga sering memakai satu dari 6 tempat. Katalog dengan lebih dari 20 produk hanya disebutkan sebagian. Uji dengan D-05 dan D-31, dan catat sebagai keterbatasan. |
 | RT-04 | Kuota gratis Gemini tidak cukup untuk demo dan evaluasi. | Tinggi | Tinggi | Buat perintah evaluasi yang mengikuti batas per menit dan bisa dilanjutkan di hari berikutnya. Batasi pemakaian harian, pakai LLM tiruan di uji otomatis, dan jalankan evaluasi terpisah dari jam demo. |
 | RT-05 | Model Gemini berubah atau dihentikan sehingga kualitasnya bergeser. | Sedang | Sedang | Nama model ada di `.env`. Jalankan set pengembangan setiap kali model diganti. |
 | RT-06 | Prompt injection lolos dari perlindungan. | Sedang | Tinggi | Perlindungan berlapis di 3.2. LLM tidak punya akses untuk menjalankan aksi. |
@@ -1301,6 +1306,12 @@ Rincian berikut diputuskan saat Tahap 3, pada 23 Desember 2026.
 | Q-16 | Apa yang terjadi pada tulisan yang ditolak dengan `401`, `409`, `422`, atau `429`? | Kembali ke kolom pesan. |
 | Q-17 | Kapan widget mulai memeriksa pesan lewat REST setiap 10 detik? | Setelah 3 kali gagal menyambung. Widget tetap mencoba menyambung. |
 | Q-18 | Di mana token percakapan disimpan? | Di `localStorage` domain toko. Script lain di halaman toko bisa membacanya. |
+
+Rincian berikut diputuskan setelah Tahap 3, pada 23 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-19 | Bagaimana AI menjawab pertanyaan tentang semua produk, padahal hanya 6 potongan yang dikirim? | Setiap katalog mendapat satu potongan berisi daftar nama produk, paling banyak 20 nama. Daftar yang lebih panjang tidak dipecah, karena beberapa potongan daftar akan memenuhi 6 besar. Daftar 400 token juga tidak dipakai, karena peringkatnya turun saat produknya banyak. |
 
 Yang masih terbuka:
 
