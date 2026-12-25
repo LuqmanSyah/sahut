@@ -16,6 +16,7 @@ from sahut.models import LlmOutput
 
 from .conftest import (
     FakeLlm,
+    FakeSummarizer,
     MakeClient,
     Store,
     add_admin,
@@ -74,6 +75,23 @@ def test_only_expired_conversations_are_deleted(
     # Pertanyaan yang belum disetujui ikut terhapus.
     assert count(db, "failed_questions") == 0
     assert "percakapan lama dihapus jumlah=1" in caplog.text
+
+
+def test_expired_work_is_not_resumed(
+    make_client: MakeClient, db: Store, llm: FakeLlm, summarizer: FakeSummarizer
+) -> None:
+    llm.delay = summarizer.delay = 30
+    with make_client() as client:
+        start(client, MESSAGE)
+        start(client, HUMAN)
+        eventually(lambda: llm.inputs and summarizer.inputs)
+    age(db, 31, MESSAGE)
+    age(db, 31, HUMAN)
+    # Pesan lama tidak dikirim lagi ke Gemini saat server menyala.
+    with make_client() as client:
+        assert count(db, "conversations") == 0
+        assert client.get("/healthz").status_code == 200
+    assert len(llm.inputs) == len(summarizer.inputs) == 1
 
 
 def test_approved_answer_outlives_its_conversation(

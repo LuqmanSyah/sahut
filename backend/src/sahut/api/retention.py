@@ -41,14 +41,18 @@ async def delete_expired(engine: AsyncEngine, days: int) -> int:
     return len(expired)
 
 
+async def delete_all_expired(services: Services) -> None:
+    """Hapus semua percakapan lama. Kegagalan dicatat dan dicoba lagi nanti."""
+    try:
+        while count := await delete_expired(
+            services.engine, services.settings.retention_days
+        ):
+            logger.info("percakapan lama dihapus jumlah=%d", count)
+    except Exception as exc:
+        log_exception("penghapusan percakapan lama gagal", exc)
+
+
 async def delete_regularly(services: Services) -> None:
-    """Periksa saat server menyala, lalu setiap jam."""
     while True:
-        try:
-            while count := await delete_expired(
-                services.engine, services.settings.retention_days
-            ):
-                logger.info("percakapan lama dihapus jumlah=%d", count)
-        except Exception as exc:
-            log_exception("penghapusan percakapan lama gagal", exc)
         await asyncio.sleep(INTERVAL_SECONDS)
+        await delete_all_expired(services)

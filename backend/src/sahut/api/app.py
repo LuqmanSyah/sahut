@@ -24,7 +24,7 @@ from . import admin, widget, ws
 from .chat import resume_replies
 from .deps import Services, ServicesDep
 from .errors import add_error_handlers, internal_error
-from .retention import delete_regularly
+from .retention import delete_all_expired, delete_regularly
 from .summaries import resume_summaries
 
 logger = logging.getLogger("sahut")
@@ -72,6 +72,8 @@ def create_app(
         if config.demo_documents:
             await admin.add_demo_documents(services)
         await admin.resume_documents(services)
+        # Dihapus lebih dulu, agar isi percakapan lama tidak dikirim lagi ke Gemini.
+        await delete_all_expired(services)
         await resume_replies(services)
         await resume_summaries(services)
         services.spawn(delete_regularly(services))
