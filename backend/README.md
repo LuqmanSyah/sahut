@@ -55,11 +55,14 @@ Caddy memakai 22 MiB saat diam dan 60 MiB setelah pengukuran di bawah. Dengan si
 
 ### Mengukur performa
 
-`scripts/measure.py` mengukur waktu balasan AI (NF-01) serta waktu sampainya balasan admin ke widget (NF-04, NF-06) pada server yang sedang berjalan. Semua pesannya datang dari satu IP, jadi naikkan dulu `IP_CONVERSATIONS_PER_HOUR`, `IP_MESSAGES_PER_MINUTE`, dan `IP_MESSAGES_PER_DAY` di `.env`, lalu kembalikan setelah selesai. Contoh ini memakai sekitar 40 panggilan Gemini. Jarak antar pertanyaannya 5 detik, atau 12 per menit. Tambahkan `--pause 12` jika batas modelnya 5 per menit.
+`scripts/measure.py` mengukur waktu balasan AI (NF-01) serta waktu sampainya balasan admin ke widget (NF-04, NF-06) pada server yang sedang berjalan. Semua pesannya datang dari satu IP, jadi naikkan dulu `IP_CONVERSATIONS_PER_HOUR`, `IP_MESSAGES_PER_MINUTE`, dan `IP_MESSAGES_PER_DAY` di `.env`, lalu kembalikan setelah selesai.
 
 ```sh
-uv run python scripts/measure.py --url http://localhost:8080 --store http://localhost:8081 --email raka@contoh.id --answers 20 --conversations 20
+uv run python scripts/measure.py --url http://localhost:8080 --store http://localhost:8081 --email raka@contoh.id --answers 20
+uv run python scripts/measure.py --url http://localhost:8080 --store http://localhost:8081 --email raka@contoh.id --conversations 20 --rounds 10
 ```
+
+Tiap perintah memakai sekitar 20 panggilan Gemini. Jalankan satu per satu, karena ringkasan percakapan yang dialihkan ikut memakai batas per menit. Jarak antar pertanyaan 5 detik, atau 12 per menit. Tambahkan `--pause 12` jika batas modelnya 5 per menit.
 
 `calibrate` ikut mencetak waktu embedding dan pencarian (NF-02), tanpa Gemini. Untuk mengukurnya di dalam container, jalankan dari akar repo:
 

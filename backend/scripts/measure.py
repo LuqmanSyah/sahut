@@ -91,7 +91,7 @@ class Server:
 
     async def first_reply(self, customer: Customer) -> tuple[str, float]:
         """Tunggu balasan pertama. Hasilnya pengirim dan waktu tibanya."""
-        ready, arrived = await receive(customer.socket, "auth.ok")
+        ready, _ = await receive(customer.socket, "auth.ok")
         if ready["last_seq"] < 2:
             message, arrived = await receive(
                 customer.socket, "message.created", "ai", "system"
@@ -102,7 +102,8 @@ class Server:
             "/api/v1/widget/conversation",
             headers={"Authorization": f"Bearer {customer.token}"},
         )
-        return response.raise_for_status().json()["messages"][1]["sender"], arrived
+        messages = response.raise_for_status().json()["messages"]
+        return messages[1]["sender"], perf_counter()
 
     async def reply(self, socket: ClientConnection, handoff_id: str) -> float:
         """Balas sebagai admin, lalu hitung detik sampai widget menerimanya."""
@@ -141,7 +142,8 @@ class Server:
                 json={"last_seq": 1000},
                 headers=self.admin,
             )
-            response.raise_for_status()
+            if response.is_error:
+                print(f"Belum ditandai selesai: {handoff_id} ({response.status_code})")
 
 
 async def measure_answers(
