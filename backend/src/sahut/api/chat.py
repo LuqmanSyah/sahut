@@ -5,7 +5,7 @@ from secrets import token_urlsafe
 from time import monotonic
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from ..config import Settings
@@ -194,6 +194,19 @@ async def send_message(
         session.add(message)
         await session.flush()
         ai_active = conversation.status == "ai_active"
+        if conversation.status == "waiting_admin":
+            # Ringkasannya belum memuat pesan ini (FR-25).
+            handoff_id = await session.scalar(
+                update(Handoff)
+                .where(
+                    Handoff.conversation_id == conversation_id,
+                    Handoff.resolved_at.is_(None),
+                )
+                .values(summary_status="pending")
+                .returning(Handoff.id)
+            )
+            if handoff_id:
+                start_summary(services, handoff_id, settings.summary_refresh_seconds)
     publish_message(services, conversation_id, message_out(message))
     if reopened:
         publish_status(services, conversation_id, "ai_active")

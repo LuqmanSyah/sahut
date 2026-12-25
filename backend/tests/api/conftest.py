@@ -97,6 +97,7 @@ def config(engine: AsyncEngine, database: Settings) -> Settings:
             "ip_messages_per_minute": 15,
             "ip_messages_per_day": 100,
             "ip_conversations_per_hour": 5,
+            "summary_refresh_seconds": 0.05,
         }
     )
 

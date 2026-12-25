@@ -39,7 +39,8 @@ class Services:
     document_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     summary_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     replying: set[UUID] = field(default_factory=set)
-    summarizing: set[UUID] = field(default_factory=set)
+    # Kapan ringkasan tiap pengalihan dibuat, menurut monotonic().
+    summary_due: dict[UUID, float] = field(default_factory=dict)
     tasks: set[asyncio.Task[None]] = field(default_factory=set)
     socket_auth_seconds: float = 5
 
