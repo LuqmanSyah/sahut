@@ -14,6 +14,7 @@ from sahut.evaluation import (
     QUOTA_EXIT,
     Dataset,
     Run,
+    automatic,
     calibrate,
     evaluate,
     hit,
@@ -27,7 +28,7 @@ from sahut.evaluation import (
 )
 from sahut.knowledge import PgIndex
 from sahut.llm import LlmError, LlmResult
-from sahut.models import LlmOutput, RetrievedChunk
+from sahut.models import Decision, LlmOutput, RetrievedChunk
 from sahut.pipeline import Pipeline
 
 pytestmark = pytest.mark.usefixtures("inline_workers")
@@ -310,6 +311,24 @@ def test_learning_starts_after_all_cases(
     assert "Percobaan 2, D-20b — kata kunci" in text
     rows = (tmp_path / "review.csv").read_text(encoding="utf-8-sig")
     assert "Ada gift wrap?" in rows and "Jawaban admin" in rows
+
+
+def test_citing_another_admin_answer_is_reported(chunk: RetrievedChunk) -> None:
+    # Label semua jawaban admin sama, jadi yang dibedakan adalah potongannya.
+    case = Dataset.model_validate_json(DATA).repeated()[0]
+    expected, other = (
+        chunk.model_copy(update={"document_type": "admin_answer", "heading": heading})
+        for heading in (case.expected.sources[0].heading, "Pertanyaan lain")
+    )
+    decision = Decision(
+        outcome="answered",
+        sources=[other.label],
+        retrieved=[expected, other],
+        cited=[other],
+    )
+    assert "sitasi" in automatic(case, decision)
+    decision.cited = [expected]
+    assert "sitasi" not in automatic(case, decision)
 
 
 def test_learning_cases_are_checked(
