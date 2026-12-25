@@ -1314,7 +1314,7 @@ Bagian deploy menunggu keputusan Q-08. Sebelum itu, README, data demo, dan demo 
 - [x] Rate limit terbukti memakai IP asli pengunjung, bukan IP Caddy.
 - [ ] Set uji akhir dijalankan sekali lagi di versi yang di-deploy. Menunggu Q-08.
 - [x] README menjelaskan masalah, arsitektur, cara menjalankan, hasil evaluasi, dan keterbatasannya.
-- [ ] Orang lain bisa menjalankan proyek hanya dengan mengikuti README.
+- [x] Orang lain bisa menjalankan proyek hanya dengan mengikuti README. Diuji dengan menjalankan semua perintahnya dari clone baru dengan volume kosong. Belum dicoba oleh orang lain.
 
 ## 12. Risiko dan pertanyaan terbuka
 

@@ -20,6 +20,7 @@ Semua kebutuhan Must, Should, dan Could di [PRD](PRD.md) sudah dikerjakan dan te
 | Widget, unit | 16 lulus |
 | Widget, API tiruan | 19 dari 19 di Chrome, 19 dari 19 di Firefox |
 | Layanan lengkap lewat Caddy | 19 dari 19 lewat HTTP, 19 dari 19 lewat HTTPS |
+| README diikuti dari clone baru dengan volume kosong | Semua perintah dan kelima langkah demonya berhasil |
 | Lint dan typecheck | Lulus di ketiga bagian |
 
 Test otomatis tidak pernah memanggil Gemini. Gemini asli hanya dipakai untuk evaluasi, pengukuran, dan demo di bawah.
