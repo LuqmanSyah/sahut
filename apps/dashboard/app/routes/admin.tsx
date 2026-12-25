@@ -11,6 +11,7 @@ import { Mark } from "~/components/brand";
 import { focusTitle, PageError } from "~/components/page";
 import { PageSkeleton } from "~/components/skeletons";
 import { api } from "~/lib/api";
+import { drafts } from "~/lib/drafts";
 import { connect } from "~/lib/live";
 import { useNotice } from "~/lib/notice";
 import { load } from "~/lib/route";
@@ -22,6 +23,7 @@ export function clientLoader({ request }: Route.ClientLoaderArgs) {
       api.me(request.signal),
       api.handoffs("open", 1, request.signal),
     ]);
+    drafts.own(admin.id);
     const waiting = open.items.filter((item) => item.needs_reply).length;
     return {
       admin,

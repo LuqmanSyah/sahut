@@ -45,6 +45,18 @@ test("clear hanya menghapus tulisan Sahut", () => {
   expect(storage.getItem("tema")).toBe("gelap");
 });
 
+test("tulisan bertahan untuk admin yang sama dan dibuang jika adminnya berganti", () => {
+  install({ sessionStorage: new StorageStub() });
+  drafts.write("a", "Halo");
+  // Pemiliknya belum tercatat, misalnya di tab yang baru dibuka.
+  for (const admin of ["raka", "raka"]) {
+    drafts.own(admin);
+    expect(drafts.read("a")).toBe("Halo");
+  }
+  drafts.own("sinta");
+  expect(drafts.read("a")).toBeNull();
+});
+
 test("tulisan tetap diingat saat penyimpanan ditolak atau penuh", () => {
   const full = new StorageStub();
   full.setItem = () => {
