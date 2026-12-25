@@ -277,6 +277,7 @@ Test yang selalu lulus tidak membuktikan apa-apa. Karena itu, bug sengaja ditana
 1. **Jawaban admin sulit ditemukan.** Setelah admin memperjelas teks pertanyaannya, pertanyaan serupa dari pelanggan lain tetap dialihkan. Potongannya ada di urutan 8, padahal hanya 6 yang dibaca LLM. Penyebabnya, judul "Jawaban admin" dan isi jawaban ikut di-embed. Sekarang hanya pertanyaannya, dan kedelapan pertanyaan ulang di set pengembangan masuk 4 besar. Evaluasi lama melewatkannya karena selalu memakai pertanyaan asli pelanggan, jadi set pengembangan juga diperbaiki.
 2. **Pesan tampil dua kali di widget.** Jika sinyal putus tepat setelah pesan tersimpan, pesan yang sama tampil sebagai terkirim dan sebagai "Gagal terkirim". Sekarang tanda gagalnya hilang begitu pesannya datang dari server, kecuali pesan yang data pribadinya disamarkan (Q-36).
 3. **Percakapan kedaluwarsa dikirim lagi ke Gemini.** Jika server mati lebih dari 30 hari, pesan yang belum terjawab dilanjutkan dulu sebelum percakapannya dihapus. Sekarang penghapusannya selesai lebih dulu.
+4. **Layanan dinyatakan siap terlalu cepat.** `docker compose up --wait` selesai begitu proses Caddy menyala, sehingga dashboard bisa gagal dibuka sesaat setelahnya. Sekarang Caddy ikut diperiksa seperti API dan database.
 
 Set uji akhir dijalankan sebelum perbaikan pertama. Sesuai PRD, set itu baru dijalankan lagi setelah deploy.
 

@@ -58,6 +58,11 @@ services:
     depends_on:
       api:
         condition: service_healthy
+    healthcheck:
+      # Dijawab setelah semua alamat di Caddyfile siap melayani.
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:2019/config/"]
+      interval: 5s
+      timeout: 3s
     restart: unless-stopped
 
 volumes:
