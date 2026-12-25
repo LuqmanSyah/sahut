@@ -58,6 +58,27 @@ test("ringkasan mendahului riwayat berlabel dan pesan HTML tetap teks", async ({
   expect(new Set(await dates.allTextContents()).size).toBe(2);
 });
 
+test("ringkasan hanya mencantumkan jawaban AI sebelum percakapan dialihkan", async ({
+  page,
+}) => {
+  await page.route("**/admin/handoffs/*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.messages.push({
+      ...json.messages[1],
+      id: crypto.randomUUID(),
+      seq: 99,
+      body: "Stoknya ditambah pekan depan.",
+      created_at: new Date().toISOString(),
+    });
+    await route.fulfill({ response, json });
+  });
+  await openConversation(page, "jahitan sobek");
+  await expect(page.getByRole("log")).toContainText("Stoknya ditambah");
+  await expect(summary(page).getByRole("listitem")).toHaveCount(1);
+  await expect(summary(page)).not.toContainText("Stoknya ditambah");
+});
+
 test("ringkasan menyusul tanpa mengganggu tulisan dan Ctrl+Enter mengirim balasan pertama", async ({
   page,
 }) => {

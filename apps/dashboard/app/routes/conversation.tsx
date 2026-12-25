@@ -64,9 +64,11 @@ export async function clientAction({
 }
 
 function Summary({ handoff }: { handoff: Handoff }) {
-  // Sapaan tidak punya sumber, jadi tidak termasuk jawaban.
+  const start = Date.parse(handoff.created_at);
+  // Sapaan tidak punya sumber. Jawaban setelah pengalihan ini selesai tidak ikut.
   const answers = handoff.messages.filter(
-    ({ sender, sources }) => sender === "ai" && sources.length > 0,
+    ({ sender, sources, created_at }) =>
+      sender === "ai" && sources.length > 0 && Date.parse(created_at) < start,
   );
   return (
     <section
