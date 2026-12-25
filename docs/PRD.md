@@ -1287,10 +1287,10 @@ Setiap tahap bisa dijalankan dan didemokan sendiri. Sesuai BRD, semua Must disel
 
 **Selesai jika:**
 
-- [ ] Draf yang belum disetujui terbukti tidak dipakai AI.
-- [ ] Komplain, pertanyaan pesanan, dan gangguan AI terbukti tidak masuk daftar.
-- [ ] Set uji akhir dijalankan dan hasil M-01 sampai M-04 dilaporkan apa adanya.
-- [ ] Should dan Could yang ditunda dicatat di README.
+- [x] Draf yang belum disetujui terbukti tidak dipakai AI.
+- [x] Komplain, pertanyaan pesanan, dan gangguan AI terbukti tidak masuk daftar.
+- [ ] Set uji akhir dijalankan dan hasil M-01 sampai M-04 dilaporkan apa adanya. Sudah dijalankan pada 25 Desember 2026 ([`final-01`](../backend/evals/reports/final-01/report.md)). M-01, M-03, dan M-04 masih menunggu penilaian manusia.
+- [x] Should dan Could yang ditunda dicatat di README. Tidak ada yang ditunda.
 
 ### Tahap 6: Deploy, demo, dan README
 
