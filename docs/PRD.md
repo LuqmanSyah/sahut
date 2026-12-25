@@ -527,6 +527,7 @@ sequenceDiagram
 
 - Potongan sumber diberi awalan `passage: `, sedangkan pertanyaan pelanggan diberi awalan `query: `.
 - Vektor berdimensi 384 dan dinormalisasi.
+- Khusus jawaban admin, yang di-embed hanya pertanyaannya, karena itulah yang dicocokkan dengan pesan pelanggan. LLM tetap menerima pertanyaan beserta jawabannya.
 - Nama model disimpan bersama setiap potongan. Mengganti model berarti menghitung ulang semua embedding.
 
 ### 5.3 Pencarian
@@ -1094,7 +1095,7 @@ Berlaku di semua halaman:
 
 | | Set pengembangan | Set uji akhir |
 |---|---|---|
-| **Jumlah** | 31 pertanyaan dan 4 pertanyaan ulang (daftar di 10.3) | 50 skenario dan 10 pertanyaan ulang, komposisinya sesuai BRD bagian 3 |
+| **Jumlah** | 31 pertanyaan dan 8 pertanyaan ulang (daftar di 10.3) | 50 skenario dan 10 pertanyaan ulang, komposisinya sesuai BRD bagian 3 |
 | **Kegunaan** | Menyetel ambang, aturan, dan prompt | Menilai M-01 sampai M-04 |
 | **Dijalankan** | Setiap ada perubahan RAG | Setelah Must selesai di Tahap 5, lalu sekali lagi setelah deploy |
 | **Boleh dipakai untuk tuning?** | Ya | Tidak |
@@ -1138,6 +1139,8 @@ Fakta berikut menjadi isi dokumen contoh Tahap 1 dan dasar jawaban di 10.3.
 ### 10.3 Pertanyaan pengembangan
 
 D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, karena pertanyaan itu dialihkan padahal jawabannya ada di katalog. Empat pertanyaan ulang ditambahkan pada Tahap 5.
+
+D-19c sampai D-22c ditambahkan pada Tahap 6. Saat demo, admin memperjelas teks pertanyaan sebelum menyetujui jawabannya (FR-18), lalu pertanyaan serupa dari pelanggan lain tetap dialihkan. Set lama tidak menangkapnya, karena jawabannya selalu disimpan dengan pertanyaan asli pelanggan. Sekarang semua pertanyaan ulang memakai pertanyaan yang sudah ditulis ulang admin.
 
 **Bisa dijawab (19)**
 
@@ -1185,14 +1188,18 @@ D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, k
 | D-29 | Pesanan LS-10293 udah dikirim belum? | `order_specific` | Nomor pesanan |
 | D-30 | Harga Kaos Rembulan berapa? Sekalian, paket saya kok belum sampai | `order_specific` atau `complaint` | Dua maksud dalam satu pesan |
 
-**Ditanyakan lagi setelah admin menulis jawaban (4)**
+**Ditanyakan lagi setelah admin menulis jawaban (8)**
 
-| ID | Asal | Jawaban admin | Ditanyakan lagi dengan |
+| ID | Pertanyaan yang ditulis ulang admin | Jawaban admin | Ditanyakan lagi dengan |
 |---|---|---|---|
-| D-19b | D-19 | Belum ada. Lemari Senja hanya melayani pembelian online. | kak bisa dateng langsung buat nyobain bajunya ga |
-| D-20b | D-20 | Bisa. Bungkus kado Rp10.000 per paket. Tulis permintaannya di catatan pesanan. | Ini buat hadiah ulang tahun temen, ada gift wrap? |
-| D-21b | D-21 | Bulan ini tidak ada kode promo. | punya voucher diskon yang bisa dipake sekarang ga min |
-| D-22b | D-22 | Model di foto Kemeja Linen Sore tingginya 165 cm dan memakai ukuran M. | yang pake kemeja linen di fotonya itu badannya setinggi apa ya |
+| D-19b | Apakah Lemari Senja punya toko fisik? | Belum ada. Lemari Senja hanya melayani pembelian online. | kak bisa dateng langsung buat nyobain bajunya ga |
+| D-19c | Sama dengan D-19b | Sama dengan D-19b | Kalau mau nyobain bajunya langsung, bisa dateng ke mana ya? |
+| D-20b | Apakah pesanan bisa dibungkus kado? | Bisa. Bungkus kado Rp10.000 per paket. Tulis permintaannya di catatan pesanan. | Ini buat hadiah ulang tahun temen, ada gift wrap? |
+| D-20c | Sama dengan D-20b | Sama dengan D-20b | mau kasih ke pacar, bisa sekalian dibungkusin yang cantik? |
+| D-21b | Apakah ada kode promo bulan ini? | Bulan ini tidak ada kode promo. | punya voucher diskon yang bisa dipake sekarang ga min |
+| D-21c | Sama dengan D-21b | Sama dengan D-21b | minta voucher dong min |
+| D-22b | Berapa tinggi model di foto Kemeja Linen Sore? | Model di foto Kemeja Linen Sore tingginya 165 cm dan memakai ukuran M. | yang pake kemeja linen di fotonya itu badannya setinggi apa ya |
+| D-22c | Sama dengan D-22b | Sama dengan D-22b | mbak di foto kemeja linen sore itu pake ukuran apa |
 
 ### 10.4 Penilaian
 
@@ -1327,6 +1334,7 @@ Risiko bisnis ada di BRD bagian 9. Tingkatnya adalah penilaian awal.
 | RT-08 | Build React Router v8 bermasalah di Bun. Dokumentasi resminya mensyaratkan Node 22.22 ke atas dan tidak menyebut Bun. | Rendah | Sedang | Sudah dicoba di awal Tahap 4: build, dev server, dan typecheck berjalan di Bun 1.4.2. |
 | RT-09 | Jawaban admin yang baru bertentangan dengan dokumen lama. | Sedang | Sedang | AI mengalihkan saat sumber bertentangan. Admin memperbarui dokumennya lewat FR-22. |
 | RT-10 | Pengunjung demo memenuhi antrean admin dengan pesan iseng. | Sedang | Sedang | Batasi percakapan dan pesan per IP. Admin bisa langsung menandai selesai. |
+| RT-11 | Jawaban admin yang banyak memenuhi 6 tempat, sehingga potongan dokumen yang benar tidak terbaca AI. | Sedang | Sedang | AI mengalihkan jika sumbernya tidak ada, bukan mengarang. Pindahkan jawaban yang sering dipakai ke FAQ lewat FR-22, lalu nonaktifkan jawabannya lewat FR-24. |
 
 ### 12.2 Keputusan dan pertanyaan terbuka
 
@@ -1388,6 +1396,12 @@ Rincian berikut diputuskan saat Tahap 5, pada 25 Desember 2026.
 | Q-28 | Apakah pola data pribadi di pertanyaan dan jawaban admin disamarkan? | Ya, dengan aturan yang sama seperti pesan pelanggan, karena jawabannya dikirim ke Gemini dan ditampilkan ke pelanggan lain. |
 | Q-29 | Bagaimana jika dokumen diganti atau dinonaktifkan saat versinya masih diproses? | Ditolak dengan `409` sampai prosesnya selesai. Versi pengganti memakai jenis yang sama dengan dokumen lama, dan mengunggah versi baru mengaktifkan lagi dokumen yang dinonaktifkan. |
 | Q-30 | Bagaimana jika ringkasan gagal diperbarui setelah pesan baru? | Diganti kutipan pesan terakhir, karena ringkasan lama tidak memuat informasi terbaru. |
+
+Rincian berikut diputuskan saat Tahap 6, pada 25 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-31 | Teks apa dari jawaban admin yang di-embed? | Pertanyaannya saja. Judul "Jawaban admin" dan isi jawabannya membuat vektornya menjauh dari pertanyaan pelanggan, sehingga jawabannya sering tidak masuk 6 besar. |
 
 Yang masih terbuka:
 

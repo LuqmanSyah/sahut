@@ -18,7 +18,7 @@ class InvalidState(Exception):
 
 
 def answer_text(question: str, answer: str) -> str:
-    """Teks yang di-embed dan dibaca LLM. Satu jawaban selalu satu potongan."""
+    """Teks yang dibaca LLM. Satu jawaban selalu satu potongan."""
     return f"{ADMIN_ANSWER}\n{question}\n{answer}"
 
 
@@ -119,8 +119,9 @@ async def approve(
     """
     async with AsyncSession(engine) as session:
         await _lock_draft(session, question_id, question, answer)
-    content = answer_text(question, answer)
-    vectors = await asyncio.to_thread(encoder.encode, [content], query=False)
+    # Yang dicocokkan dengan pesan pelanggan hanya pertanyaannya. Judul "Jawaban admin"
+    # dan isi jawabannya membuat potongan ini kalah dari dokumen yang tidak relevan.
+    vectors = await asyncio.to_thread(encoder.encode, [question], query=False)
     async with AsyncSession(engine) as session, session.begin():
         # Drafnya bisa berubah selama di-embed.
         item, saved = await _lock_draft(session, question_id, question, answer)
@@ -135,7 +136,7 @@ async def approve(
             KnowledgeChunk(
                 knowledge_answer_id=saved.id,
                 heading=question,
-                content=content,
+                content=answer_text(question, answer),
                 embedding=vectors[0].tolist(),
                 embedding_model=settings.embedding_model,
                 is_active=True,

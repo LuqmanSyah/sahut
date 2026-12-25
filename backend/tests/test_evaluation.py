@@ -366,7 +366,9 @@ def test_teaching_uses_approved_answers(engine: AsyncEngine) -> None:
         return await index.search(dataset.learning_cases[1].question, [], 6)
 
     chunks = asyncio.run(learn())
-    assert len(chunks) == len(dataset.learning_cases)
-    assert {c.heading for c in chunks} == set(dataset.taught().values())
+    # Dua pertanyaan ulang untuk jawaban yang sama tidak membuat potongan ganda.
+    questions = set(dataset.taught().values())
+    assert len(chunks) == len(questions) < len(dataset.learning_cases)
+    assert {c.heading for c in chunks} == questions
     for case in dataset.repeated():
         assert hit(case.expected, chunks)

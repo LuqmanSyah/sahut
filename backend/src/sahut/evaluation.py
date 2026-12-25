@@ -52,6 +52,8 @@ class LearningCase(BaseModel):
 
     id: str
     failed_question_id: str
+    # Pertanyaan yang ditulis ulang admin. Kosong jika pesan aslinya dipakai.
+    admin_question: str | None = None
     admin_answer: str
     question: str
     expected_answer: str
@@ -64,9 +66,12 @@ class Dataset(BaseModel):
     learning_cases: list[LearningCase] = []
 
     def taught(self) -> dict[str, str]:
-        """Pertanyaan asal tiap jawaban admin, sekaligus judul potongannya."""
+        """Pertanyaan pada tiap jawaban admin, sekaligus judul potongannya."""
         asked = {case.id: case.question for case in self.cases}
-        return {c.id: asked[c.failed_question_id] for c in self.learning_cases}
+        return {
+            c.id: c.admin_question or asked[c.failed_question_id]
+            for c in self.learning_cases
+        }
 
     def repeated(self) -> list[Case]:
         """Pertanyaan ulang untuk M-04, dengan jawaban admin sebagai sumbernya."""
@@ -316,20 +321,17 @@ INCOMPLETE_EXIT = 4
 async def teach(index: PgIndex, settings: Settings, dataset: Dataset) -> None:
     """Tulis dan setujui jawaban admin lewat jalur yang sama dengan dashboard."""
     taught = dataset.taught()
-    for case in dataset.learning_cases:
+    # Satu jawaban bisa diuji dengan beberapa kalimat ulang.
+    answers = {taught[c.id]: c.admin_answer for c in dataset.learning_cases}
+    for question, answer in answers.items():
         async with AsyncSession(index.engine) as session, session.begin():
-            item = FailedQuestion(question=taught[case.id], status="new")
+            item = FailedQuestion(question=question, status="new")
             session.add(item)
             await session.flush()
-            save_draft(session, item, None, item.question, case.admin_answer)
+            save_draft(session, item, None, question, answer)
             question_id = item.id
         await approve(
-            index.engine,
-            index.encoder,
-            settings,
-            question_id,
-            taught[case.id],
-            case.admin_answer,
+            index.engine, index.encoder, settings, question_id, question, answer
         )
 
 
