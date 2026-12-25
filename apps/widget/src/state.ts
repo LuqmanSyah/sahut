@@ -106,18 +106,20 @@ type Action =
   | { type: "tick"; remaining: number };
 
 // Balasan POST bisa hilang padahal pesannya tersimpan, misalnya saat sinyal putus.
-// Jika pesan itu lalu datang dari server, tanda gagalnya dibuang.
+// Jika pesan itu lalu datang dari server, satu tanda gagal dengan isi sama dibuang.
 export function reduce(s: State, a: Action): State {
   const next = step(s, a);
   const known = new Set(s.messages.map((m) => m.seq));
-  const arrived = new Set(
-    next.messages
-      .filter((m) => m.sender === "customer" && !known.has(m.seq))
-      .map((m) => m.body),
-  );
-  const failed = next.failed.filter((m) => !arrived.has(m.body.trim()));
+  if (a.type === "sent") known.add(a.message.seq);
+  const failed = [...next.failed];
+  for (const { sender, seq, body } of next.messages) {
+    if (sender !== "customer" || known.has(seq)) continue;
+    const index = failed.findIndex((m) => m.body.trim() === body);
+    if (index >= 0) failed.splice(index, 1);
+  }
   if (failed.length === next.failed.length) return next;
-  return { ...next, failed, error: next.error === unsent ? "" : next.error };
+  const error = next.error === unsent && !failed.length ? "" : next.error;
+  return { ...next, failed, error };
 }
 
 function step(s: State, a: Action): State {

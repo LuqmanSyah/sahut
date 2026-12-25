@@ -92,6 +92,29 @@ test("pesan lama yang isinya sama tidak menghapus tanda gagal", () => {
   });
   expect(arrived.failed).toEqual([]);
 });
+test("satu pesan yang datang hanya menghapus satu tanda gagal", () => {
+  const again = { ...input, client_message_id: "id-2" };
+  const once = reduce(sending, lost);
+  const twice = reduce(
+    reduce(once, { type: "send", input: again, keepDraft: false }),
+    lost,
+  );
+  expect(twice.failed).toEqual([input, again]);
+  const one = reduce(twice, { type: "receive", messages: [customer] });
+  expect(one.failed).toEqual([again]);
+  expect(one.error).toBe("Gagal terkirim");
+  const both = reduce(one, {
+    type: "receive",
+    messages: [customer, { ...customer, seq: 2 }],
+  });
+  expect(both.failed).toEqual([]);
+  expect(both.error).toBe("");
+
+  // Kirim ulang satu pesan tidak menghapus tanda gagal pesan lain yang isinya sama.
+  const resending = reduce(twice, { type: "send", input, keepDraft: true });
+  const resent = reduce(resending, { type: "sent", message: customer });
+  expect(resent.failed).toEqual([again]);
+});
 test("riwayat lama tidak diumumkan, hanya balasan baru yang dihitung", () => {
   const history = reduce(start, {
     type: "receive",
