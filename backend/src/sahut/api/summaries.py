@@ -49,7 +49,9 @@ async def _summarize(services: Services, handoff_id: UUID) -> None:
                 continue  # Pelanggan bisa saja menulis lagi selama menunggu.
             # Satu per satu, agar banyak pengalihan tidak menghabiskan batas per menit.
             async with services.summary_lock:
-                await _update(services, handoff_id, turn)
+                # Pelanggan bisa menulis lagi selama menunggu giliran.
+                if due[handoff_id] == turn:
+                    await _update(services, handoff_id, turn)
             if due[handoff_id] == turn:
                 return
     except Exception as exc:
@@ -124,7 +126,7 @@ async def _generate(
 async def _messages(
     session: AsyncSession, handoff: Handoff, limit: int
 ) -> list[ChatMessage]:
-    """Pesan pelanggan dan AI sejak pengalihan sebelumnya ditandai selesai."""
+    """Pesan pelanggan dan AI sejak pengalihan sebelumnya selesai sampai dibalas."""
     previous: datetime | None = await session.scalar(
         select(func.max(Handoff.resolved_at)).where(
             Handoff.conversation_id == handoff.conversation_id,
@@ -137,8 +139,8 @@ async def _messages(
     )
     if previous:
         query = query.where(Message.created_at > previous)
-    if handoff.resolved_at:
-        query = query.where(Message.created_at <= handoff.resolved_at)
+    if until := handoff.first_reply_at or handoff.resolved_at:
+        query = query.where(Message.created_at <= until)
     rows = await session.execute(query.order_by(Message.seq.desc()).limit(limit))
     return [
         ChatMessage.model_validate({"sender": sender, "body": body})

@@ -439,12 +439,14 @@ def test_pending_summary_allows_reply_and_resumes_after_restart(
         assert case["summary_status"] == "pending"
         assert case["messages"] == read(client, token).json()["messages"]
         assert reply(client, uid).status_code == 201
+        assert send(client, token, "Sudah dibantu").status_code == 202
         assert detail(client, uid)["summary_status"] == "pending"
     summarizer.delay = 0
     with make_client() as client:
         assert login(client).status_code == 200
         case = summary_result(client, uid)
         assert case["summary_status"] == "ready" and case["summary"] == summarizer.text
+        # Pesan setelah admin membalas tidak ikut diringkas (FR-25).
         assert json.loads(summarizer.inputs[-1])["messages"] == [
             {"sender": "customer", "body": HUMAN}
         ]
@@ -491,6 +493,22 @@ def test_finished_summary_is_not_generated_again(
     admin.portal.call(start_summary, services, UUID(uid))
     eventually(lambda: not services.summary_due)
     assert len(summarizer.inputs) == 1
+
+
+def test_message_while_waiting_for_a_turn_is_summarized_once(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    token, uid = handoff(admin)
+    summary_result(admin, uid)
+    lock = admin.app.state.services.summary_lock  # type: ignore[attr-defined]
+    assert admin.portal is not None
+    admin.portal.call(lock.acquire)  # Ringkasan percakapan lain sedang dibuat.
+    assert send(admin, token, "Cari rok").status_code == 202
+    time.sleep(0.2)
+    assert send(admin, token, "Ukuran M").status_code == 202
+    admin.portal.call(lock.release)
+    assert summary_result(admin, uid)["summary_status"] == "ready"
+    assert len(summarizer.inputs) == 2 and "Ukuran M" in summarizer.inputs[-1]
 
 
 def test_message_during_first_summary_is_included(
