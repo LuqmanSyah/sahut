@@ -41,10 +41,20 @@ function ConversationPending() {
   );
 }
 
-export function PageSkeleton({ path }: { path: string }) {
-  return path.startsWith("/percakapan/") ? (
-    <ConversationPending />
-  ) : (
-    <ListPending />
+function FormPending() {
+  return (
+    <Pending>
+      <Skeleton className="mb-8 h-16 w-3/5" />
+      <Skeleton className="mb-2 h-5 w-32" />
+      <Skeleton className="mb-6 h-11 w-full" />
+      <Skeleton className="mb-2 h-5 w-32" />
+      <Skeleton className="h-32 w-full" />
+    </Pending>
   );
+}
+
+export function PageSkeleton({ path }: { path: string }) {
+  if (path.startsWith("/percakapan/")) return <ConversationPending />;
+  if (path.startsWith("/pertanyaan/")) return <FormPending />;
+  return <ListPending />;
 }

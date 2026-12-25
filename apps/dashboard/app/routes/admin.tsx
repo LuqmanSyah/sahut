@@ -8,7 +8,7 @@ import {
   useRevalidator,
 } from "react-router";
 import { Mark } from "~/components/brand";
-import { PageError } from "~/components/page";
+import { focusTitle, PageError } from "~/components/page";
 import { PageSkeleton } from "~/components/skeletons";
 import { api } from "~/lib/api";
 import { connect } from "~/lib/live";
@@ -81,15 +81,13 @@ function useTitleFocus(pathname: string) {
   useEffect(() => {
     if (previous.current === pathname) return;
     previous.current = pathname;
-    const title = document.querySelector<HTMLElement>("#isi h1");
-    if (!title) return;
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
+    focusTitle();
   }, [pathname]);
 }
 
 const pages = [
   { to: "/", name: "Antrean", within: /^\/(percakapan\/.*)?$/ },
+  { to: "/pertanyaan", name: "Pertanyaan", within: /^\/pertanyaan/ },
   { to: "/dokumen", name: "Dokumen", within: /^\/dokumen/ },
 ];
 

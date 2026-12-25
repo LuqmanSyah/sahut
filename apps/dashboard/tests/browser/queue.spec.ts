@@ -68,6 +68,7 @@ test("tab Selesai mengurutkan yang terbaru dan bisa ditinggalkan lewat tombol ke
   await expect(rows(page)).toHaveText([
     /Kapan Kemeja Linen Sore/,
     /Kapan Rok Plisket Kala/,
+    /Kalian jual sepatu juga/,
   ]);
   await page.goBack();
   await expect(page).toHaveURL("/");

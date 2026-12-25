@@ -1,13 +1,25 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { useFetcher } from "react-router";
 import { DocumentBadge } from "~/components/badges";
 import { DocumentForm } from "~/components/document-form";
 import {
   Empty,
+  focusTitle,
   LoadMore,
   PageError,
   PageHeader,
   StaleNotice,
 } from "~/components/page";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "~/components/ui/alert-dialog";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -32,46 +44,140 @@ export function clientLoader({ request }: Route.ClientLoaderArgs) {
 
 export async function clientAction({ request }: Route.ClientActionArgs) {
   const form = await request.formData();
-  const outcome = await act(request, () => api.upload(form));
-  if (outcome.ok) notify(`${outcome.result.title} sudah diunggah.`);
+  const id = form.get("id");
+  if (typeof id === "string" && !form.has("file")) {
+    const outcome = await act(request, () => api.deactivate(id));
+    if (outcome.ok)
+      notify(
+        `${outcome.result.title} dinonaktifkan. AI tidak memakainya lagi.`,
+      );
+    return outcome;
+  }
+  const outcome = await act(request, () =>
+    api.upload(form, typeof id === "string" ? id : undefined),
+  );
+  if (outcome.ok) {
+    const { title, version_no: version } = outcome.result;
+    notify(`${version > 1 ? `Versi ${version} ` : ""}${title} sudah diunggah.`);
+  }
   return outcome;
 }
 
-function Upload() {
+/** Tanpa `item` mengunggah dokumen baru. Dengan `item` mengunggah versi penggantinya. */
+function Upload({ item }: { item?: StoreDocument }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
+  const busy = item?.status === "processing";
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => setOpen(next && !busy)}>
       <DialogTrigger asChild>
-        <Button>Unggah dokumen</Button>
+        {item ? (
+          <Button
+            variant="outline"
+            aria-label={`Ganti ${item.title}`}
+            aria-disabled={busy}
+          >
+            Ganti
+          </Button>
+        ) : (
+          <Button>Unggah dokumen</Button>
+        )}
       </DialogTrigger>
       <DialogContent>
-        <DialogTitle>Unggah dokumen</DialogTitle>
+        <DialogTitle>
+          {item ? `Ganti ${item.title}` : "Unggah dokumen"}
+        </DialogTitle>
         <DialogDescription>
-          AI mulai memakai isinya setelah statusnya Aktif.
+          {item?.is_active
+            ? "Versi lama tetap dipakai AI sampai versi barunya selesai diproses."
+            : "AI mulai memakai isinya setelah statusnya Aktif."}
         </DialogDescription>
-        <DocumentForm onDone={close} />
+        <DocumentForm item={item} onDone={close} />
       </DialogContent>
     </Dialog>
   );
 }
 
-function Row({ item }: { item: StoreDocument }) {
+function Deactivate({ item }: { item: StoreDocument }) {
+  const { submit, state, data } = useFetcher<typeof clientAction>();
+  const busy = state !== "idle" || item.status === "processing";
+
+  useEffect(() => {
+    // Tombol ini sebentar lagi hilang, jadi fokusnya dipindahkan lebih dulu.
+    if (data?.ok) focusTitle();
+  }, [data]);
+
   return (
-    <li className="border-b py-5">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="text-lg">{item.title}</h2>
-        <DocumentBadge item={item} />
-      </div>
-      <p className="mt-1 text-muted-foreground">
-        {documentTypes[item.type]} dari {item.filename}, diunggah{" "}
-        {dateTime(item.created_at)}
+    <AlertDialog>
+      <AlertDialogTrigger asChild>
+        <Button
+          variant="outline"
+          aria-label={`Nonaktifkan ${item.title}`}
+          aria-disabled={busy}
+          onClick={(event) => {
+            if (busy) event.preventDefault();
+          }}
+        >
+          Nonaktifkan
+        </Button>
+      </AlertDialogTrigger>
+      <p
+        role="alert"
+        className="basis-full font-medium text-destructive empty:hidden"
+      >
+        {state === "idle" && data?.problem}
       </p>
-      {item.error_message && (
-        <p className="mt-1 font-medium text-destructive">
-          {item.error_message}
+      <AlertDialogContent>
+        <AlertDialogTitle>Nonaktifkan {item.title}?</AlertDialogTitle>
+        <AlertDialogDescription>
+          AI berhenti memakai isinya mulai pertanyaan berikutnya. Untuk
+          memakainya lagi, unggah versi baru.
+        </AlertDialogDescription>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Batal</AlertDialogCancel>
+          <AlertDialogAction
+            variant="destructive"
+            onClick={() => submit({ id: item.id }, { method: "post" })}
+          >
+            Nonaktifkan
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function Row({ item }: { item: StoreDocument }) {
+  const { version_no: version, active_version_no: active } = item;
+  return (
+    <li className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 border-b py-5">
+      <div className="min-w-0 flex-1 basis-72">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h2 className="text-lg">{item.title}</h2>
+          <DocumentBadge item={item} />
+        </div>
+        <p className="mt-1 text-muted-foreground">
+          {documentTypes[item.type]} dari {item.filename},{" "}
+          {version > 1 && `versi ${version} `}diunggah{" "}
+          {dateTime(item.created_at)}
         </p>
-      )}
+        {item.error_message && (
+          <p className="mt-1 font-medium text-destructive">
+            {item.error_message}
+          </p>
+        )}
+        {active !== null && active !== version && (
+          <p className="mt-1">
+            {item.status === "processing" &&
+              `Versi ${version} sedang diproses. `}
+            AI masih memakai versi {active}.
+          </p>
+        )}
+      </div>
+      <div className="flex shrink-0 flex-wrap gap-3">
+        <Upload item={item} />
+        {item.is_active && <Deactivate item={item} />}
+      </div>
     </li>
   );
 }
