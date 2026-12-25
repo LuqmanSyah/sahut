@@ -3,7 +3,6 @@ import logging
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from time import monotonic
-from typing import Literal
 from uuid import UUID
 
 from sqlalchemy import func, select, text
@@ -18,7 +17,8 @@ from ..privacy import mask_personal_data
 from .deps import Services, hash_token
 from .errors import ApiError, log_exception, unauthorized
 from .events import Event
-from .schemas import MessageOut
+from .schemas import ConversationStatus, MessageOut
+from .summaries import start_summary
 
 logger = logging.getLogger("sahut")
 RESEND_WINDOW = timedelta(minutes=10)
@@ -122,7 +122,7 @@ async def start_conversation(
         session.add(message)
         services.rates.record([_conversation_check(settings, conversation.id)])
         await session.flush()
-    _publish_message(services, conversation.id, message_out(message))
+    publish_message(services, conversation.id, message_out(message))
     start_reply(services, conversation.id, message.id, received)
     return conversation, token, message
 
@@ -174,7 +174,7 @@ async def send_message(
         conversation.last_message_at = datetime.now(UTC)
         message = Message(
             conversation_id=conversation_id,
-            seq=await _next_seq(session, conversation_id),
+            seq=await next_seq(session, conversation_id),
             sender="customer",
             client_message_id=client_message_id,
             body=body,
@@ -182,9 +182,9 @@ async def send_message(
         session.add(message)
         await session.flush()
         ai_active = conversation.status == "ai_active"
-    _publish_message(services, conversation_id, message_out(message))
+    publish_message(services, conversation_id, message_out(message))
     if reopened:
-        _publish_status(services, conversation_id, "ai_active")
+        publish_status(services, conversation_id, "ai_active")
     if ai_active:
         start_reply(services, conversation_id, message.id, received)
     return message
@@ -225,7 +225,7 @@ async def _undecided(session: AsyncSession, conversation_id: UUID) -> UUID | Non
     return row[0] if row and row[1] is None else None
 
 
-async def _next_seq(session: AsyncSession, conversation_id: UUID) -> int:
+async def next_seq(session: AsyncSession, conversation_id: UUID) -> int:
     last = await session.scalar(
         select(func.max(Message.seq)).where(Message.conversation_id == conversation_id)
     )
@@ -257,9 +257,9 @@ async def _reply(
         services.replying.discard(message_id)
     services.hub.to_widget(conversation_id, typing | {"data": {"is_typing": False}})
     if reply:
-        _publish_message(services, conversation_id, reply)
+        publish_message(services, conversation_id, reply)
     if handoff:
-        _publish_status(services, conversation_id, "waiting_admin")
+        publish_status(services, conversation_id, "waiting_admin")
         services.hub.to_admins(
             {
                 "type": "handoff.created",
@@ -274,6 +274,8 @@ async def _reply(
                 },
             }
         )
+        # Pengalihan tidak menunggu ringkasan. Hasilnya menyusul lewat event.
+        start_summary(services, handoff.id)
 
 
 async def _decide(services: Services, message_id: UUID, received: float) -> Decision:
@@ -360,7 +362,7 @@ async def _save(
         handed_off = decision.outcome == "handoff"
         message = Message(
             conversation_id=conversation_id,
-            seq=await _next_seq(session, conversation_id),
+            seq=await next_seq(session, conversation_id),
             sender="system" if handed_off else "ai",
             body=handoff_notice(services.settings, reason)
             if handed_off
@@ -420,7 +422,7 @@ async def read_messages(
     return conversation.status, [message_out(m, labels.get(m.id)) for m in messages]
 
 
-def _publish_message(
+def publish_message(
     services: Services, conversation_id: UUID, message: MessageOut
 ) -> None:
     services.hub.to_all(
@@ -433,10 +435,8 @@ def _publish_message(
     )
 
 
-def _publish_status(
-    services: Services,
-    conversation_id: UUID,
-    status: Literal["ai_active", "waiting_admin"],
+def publish_status(
+    services: Services, conversation_id: UUID, status: ConversationStatus
 ) -> None:
     data: Event = {"status": status}
     if status == "waiting_admin":

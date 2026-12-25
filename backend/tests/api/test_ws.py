@@ -71,7 +71,7 @@ def test_handoff_events(admin: TestClient, db: Store, llm: FakeLlm) -> None:
             socket.receive_json()
             send(admin, first["token"], HUMAN)
             widget = collect(socket, 5)
-        events = collect(board, 4)
+        events = collect(board, 5)
         send(admin, first["token"], "Halo?")
         assert board.receive_json()["data"]["body"] == "Halo?"
     assert [e["type"] for e in widget] == [
@@ -90,8 +90,14 @@ def test_handoff_events(admin: TestClient, db: Store, llm: FakeLlm) -> None:
         "message.created",
         "conversation.status_changed",
         "handoff.created",
+        "handoff.summary_updated",
     ]
-    data = events[-1]["data"]
+    assert events[-1]["data"] == {
+        "handoff_id": events[3]["data"]["handoff_id"],
+        "summary": "Pelanggan minta dihubungkan ke admin.",
+        "summary_status": "ready",
+    }
+    data = events[3]["data"]
     assert data["reason"] == "human_request" and data["summary_status"] == "pending"
     assert [(data["handoff_id"],)] == [
         (str(row[0]),) for row in db.run("SELECT id FROM handoffs")

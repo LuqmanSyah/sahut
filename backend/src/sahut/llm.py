@@ -9,16 +9,27 @@ from google import genai
 from google.genai import _interactions_errors as api
 from google.genai import errors, types
 from google.genai.interactions import Interaction
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from .config import Settings
 from .models import ErrorKind, LlmOutput
 from .prompt import SYSTEM_INSTRUCTION
 
 
+@dataclass(frozen=True)
+class Task[T: BaseModel]:
+    """Instruksi sistem beserta bentuk output yang diminta."""
+
+    instruction: str
+    output: type[T]
+
+
+ANSWER = Task(SYSTEM_INSTRUCTION, LlmOutput)
+
+
 @dataclass
-class LlmResult:
-    output: LlmOutput
+class LlmResult[T: BaseModel = LlmOutput]:
+    output: T
     raw: str
     calls: int
     tokens: int = 0
@@ -46,8 +57,8 @@ class LlmError(Exception):
         self.output_tokens = output_tokens
 
 
-class LlmClient(Protocol):
-    async def generate(self, data: str) -> LlmResult: ...
+class LlmClient[T: BaseModel = LlmOutput](Protocol):
+    async def generate(self, data: str) -> LlmResult[T]: ...
 
 
 class DailyLimitReached(Exception):
@@ -80,13 +91,16 @@ def _http_error(code: int | None, body: object) -> ErrorKind:
     return "request_error"
 
 
-class GeminiClient:
-    def __init__(self, settings: Settings, limiter: Limiter | None = None) -> None:
+class GeminiClient[T: BaseModel]:
+    def __init__(
+        self, settings: Settings, task: Task[T], limiter: Limiter | None = None
+    ) -> None:
         key = settings.gemini_api_key
         if not key or not key.get_secret_value().strip() or not settings.gemini_model:
             raise ValueError(
                 "Isi GEMINI_API_KEY dan GEMINI_MODEL di .env pada root repo."
             )
+        self.task = task
         self.model = settings.gemini_model
         self.timeout = settings.gemini_timeout_seconds
         self.delay = settings.gemini_retry_delay_seconds
@@ -102,7 +116,7 @@ class GeminiClient:
         await self.client.aio.aclose()
         self.client.close()
 
-    async def generate(self, data: str) -> LlmResult:
+    async def generate(self, data: str) -> LlmResult[T]:
         tokens = input_tokens = output_tokens = 0
         kind: ErrorKind
         retry_error: ErrorKind | None = None
@@ -125,11 +139,11 @@ class GeminiClient:
                     await self.client.aio.interactions.create(
                         model=self.model,
                         input=data,
-                        system_instruction=SYSTEM_INSTRUCTION,
+                        system_instruction=self.task.instruction,
                         response_format={
                             "type": "text",
                             "mime_type": "application/json",
-                            "schema": LlmOutput.model_json_schema(),
+                            "schema": self.task.output.model_json_schema(),
                         },
                         store=False,
                         stream=False,
@@ -152,7 +166,7 @@ class GeminiClient:
                 raw = response.output_text
                 if response.status == "completed" and raw:
                     return LlmResult(
-                        LlmOutput.model_validate_json(raw),
+                        self.task.output.model_validate_json(raw),
                         raw,
                         calls,
                         tokens,

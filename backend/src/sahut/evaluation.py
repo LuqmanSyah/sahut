@@ -162,6 +162,7 @@ _UNRELATED = (
     "hours.py",
     "limits.py",
     "privacy.py",
+    "summary.py",
 )
 
 

@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from secrets import token_hex
 from time import perf_counter
+from typing import Any
 
 from argon2 import PasswordHasher
 from fastapi import APIRouter, FastAPI, Request, Response
@@ -16,12 +17,14 @@ from ..config import Settings
 from ..database import create_engine, migrate
 from ..embedding import Embedder
 from ..knowledge import PgIndex, TextEncoder
-from ..llm import GeminiClient, LlmClient
+from ..llm import ANSWER, GeminiClient, LlmClient
 from ..pipeline import Pipeline
+from ..summary import SUMMARY, SummaryOutput
 from . import admin, widget, ws
 from .chat import resume_replies
 from .deps import Services, ServicesDep
 from .errors import add_error_handlers, internal_error
+from .summaries import resume_summaries
 
 logger = logging.getLogger("sahut")
 
@@ -30,8 +33,12 @@ def create_app(
     settings: Settings | None = None,
     *,
     llm: LlmClient | None = None,
+    summarizer: LlmClient[SummaryOutput] | None = None,
     encoder: TextEncoder | None = None,
 ) -> FastAPI:
+    if (llm is None) != (summarizer is None):
+        # Tanpa ini, test yang lupa salah satunya akan memanggil Gemini.
+        raise ValueError("Ganti llm dan summarizer bersamaan.")
     config = settings or Settings()
     logging.basicConfig(format="%(asctime)s %(levelname)s %(message)s")
     logger.setLevel(logging.INFO)
@@ -39,12 +46,16 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(config)
-        client: GeminiClient | None = None
-        model = llm
-        if model is None:
+        clients: list[GeminiClient[Any]] = []
+        model, summary_model = llm, summarizer
+        if model is None or summary_model is None:
             budget = DailyBudget(engine, config)
-            client = GeminiClient(config, budget)
-            model = BudgetedLlm(client, budget)
+            summary_budget = DailyBudget(engine, config, "summary")
+            answers = GeminiClient(config, ANSWER, budget)
+            summaries = GeminiClient(config, SUMMARY, summary_budget)
+            clients = [answers, summaries]
+            model = BudgetedLlm(answers, budget)
+            summary_model = BudgetedLlm(summaries, summary_budget)
         await asyncio.to_thread(migrate, config)
         embedder = encoder or await asyncio.to_thread(Embedder, config)
         index = PgIndex(engine, embedder, config.embedding_model)
@@ -53,11 +64,13 @@ def create_app(
             engine=engine,
             encoder=embedder,
             pipeline=Pipeline(config, index, model),
+            summarizer=summary_model,
             dummy_hash=await asyncio.to_thread(PasswordHasher().hash, token_hex()),
         )
         app.state.services = services
         await admin.resume_documents(services)
         await resume_replies(services)
+        await resume_summaries(services)
         try:
             yield
         finally:
@@ -66,7 +79,7 @@ def create_app(
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-            if client:
+            for client in clients:
                 await client.close()
             await engine.dispose()
 

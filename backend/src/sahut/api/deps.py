@@ -16,7 +16,9 @@ from ..config import Settings
 from ..database import Admin, AdminSession, Conversation
 from ..knowledge import TextEncoder
 from ..limits import Limit, RateLimits
+from ..llm import LlmClient
 from ..pipeline import Pipeline
+from ..summary import SummaryOutput
 from .errors import ApiError, unauthorized
 from .events import Hub
 
@@ -29,11 +31,13 @@ class Services:
     engine: AsyncEngine
     encoder: TextEncoder
     pipeline: Pipeline
+    summarizer: LlmClient[SummaryOutput]
     dummy_hash: str
     hub: Hub = field(default_factory=Hub)
     rates: RateLimits = field(default_factory=RateLimits)
     login_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     document_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    summary_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     replying: set[UUID] = field(default_factory=set)
     tasks: set[asyncio.Task[None]] = field(default_factory=set)
     socket_auth_seconds: float = 5
