@@ -27,6 +27,7 @@ from .deps import (
     hash_token,
 )
 from .errors import ApiError, log_exception, unauthorized
+from .handoffs import router as handoffs
 from .schemas import AdminOut, DocumentList, DocumentOut, LoginIn
 
 router = APIRouter(
@@ -239,3 +240,4 @@ async def resume_documents(services: Services) -> None:
 
 
 router.include_router(documents)
+router.include_router(handoffs)
