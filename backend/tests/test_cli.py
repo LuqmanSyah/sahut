@@ -116,9 +116,9 @@ def test_dev_eval_and_report(
     monkeypatch.setattr(sys, "argv", [*args, "--threshold-note", "uji CLI"])
     assert main() == 0
     run = load_run(tmp_path)
-    # 31 pertanyaan dan 4 pertanyaan ulang M-04, masing-masing tiga kali.
-    assert len(run.results) == 105 and run.failures == []
-    assert len({(r.id, r.attempt) for r in run.results}) == 105
+    # 31 pertanyaan dan 8 pertanyaan ulang M-04, masing-masing tiga kali.
+    assert len(run.results) == 117 and run.failures == []
+    assert len({(r.id, r.attempt) for r in run.results}) == 117
     assert run.threshold_note == "uji CLI"
     # Jawaban admin baru ada setelah semua pertanyaan utama selesai.
     taught = {

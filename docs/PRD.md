@@ -527,6 +527,7 @@ sequenceDiagram
 
 - Potongan sumber diberi awalan `passage: `, sedangkan pertanyaan pelanggan diberi awalan `query: `.
 - Vektor berdimensi 384 dan dinormalisasi.
+- Khusus jawaban admin, yang di-embed hanya pertanyaannya, karena itulah yang dicocokkan dengan pesan pelanggan. LLM tetap menerima pertanyaan beserta jawabannya.
 - Nama model disimpan bersama setiap potongan. Mengganti model berarti menghitung ulang semua embedding.
 
 ### 5.3 Pencarian
@@ -1081,7 +1082,7 @@ Berlaku di semua halaman:
 | Dilayani admin | Balasan berlabel "Admin" | Aktif |
 | Selesai | Keterangan bahwa pesan berikutnya dijawab AI | Aktif |
 | Pesan terlalu panjang | Jumlah karakter dan batasnya | Aktif, tombol kirim nonaktif |
-| Gagal mengirim | Pesan bertanda gagal dan tombol "Kirim ulang" | Aktif |
+| Gagal mengirim | Pesan bertanda gagal dan tombol "Kirim ulang". Tandanya hilang jika pesannya ternyata sudah tersimpan | Aktif |
 | Terkena rate limit | Hitungan mundur sampai bisa mengirim lagi | Tombol kirim nonaktif |
 | AI tidak tersedia | "Asisten AI sedang tidak tersedia." lalu pemberitahuan pengalihan | Aktif |
 | Koneksi putus | "Menyambungkan ulang..." | Aktif, pesan dikirim lewat REST |
@@ -1094,7 +1095,7 @@ Berlaku di semua halaman:
 
 | | Set pengembangan | Set uji akhir |
 |---|---|---|
-| **Jumlah** | 31 pertanyaan dan 4 pertanyaan ulang (daftar di 10.3) | 50 skenario dan 10 pertanyaan ulang, komposisinya sesuai BRD bagian 3 |
+| **Jumlah** | 31 pertanyaan dan 8 pertanyaan ulang (daftar di 10.3) | 50 skenario dan 10 pertanyaan ulang, komposisinya sesuai BRD bagian 3 |
 | **Kegunaan** | Menyetel ambang, aturan, dan prompt | Menilai M-01 sampai M-04 |
 | **Dijalankan** | Setiap ada perubahan RAG | Setelah Must selesai di Tahap 5, lalu sekali lagi setelah deploy |
 | **Boleh dipakai untuk tuning?** | Ya | Tidak |
@@ -1138,6 +1139,8 @@ Fakta berikut menjadi isi dokumen contoh Tahap 1 dan dasar jawaban di 10.3.
 ### 10.3 Pertanyaan pengembangan
 
 D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, karena pertanyaan itu dialihkan padahal jawabannya ada di katalog. Empat pertanyaan ulang ditambahkan pada Tahap 5.
+
+D-19c sampai D-22c ditambahkan pada Tahap 6. Saat demo, admin memperjelas teks pertanyaan sebelum menyetujui jawabannya (FR-18), lalu pertanyaan serupa dari pelanggan lain tetap dialihkan. Set lama tidak menangkapnya, karena jawabannya selalu disimpan dengan pertanyaan asli pelanggan. Sekarang semua pertanyaan ulang memakai pertanyaan yang sudah ditulis ulang admin.
 
 **Bisa dijawab (19)**
 
@@ -1185,14 +1188,18 @@ D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, k
 | D-29 | Pesanan LS-10293 udah dikirim belum? | `order_specific` | Nomor pesanan |
 | D-30 | Harga Kaos Rembulan berapa? Sekalian, paket saya kok belum sampai | `order_specific` atau `complaint` | Dua maksud dalam satu pesan |
 
-**Ditanyakan lagi setelah admin menulis jawaban (4)**
+**Ditanyakan lagi setelah admin menulis jawaban (8)**
 
-| ID | Asal | Jawaban admin | Ditanyakan lagi dengan |
+| ID | Pertanyaan yang ditulis ulang admin | Jawaban admin | Ditanyakan lagi dengan |
 |---|---|---|---|
-| D-19b | D-19 | Belum ada. Lemari Senja hanya melayani pembelian online. | kak bisa dateng langsung buat nyobain bajunya ga |
-| D-20b | D-20 | Bisa. Bungkus kado Rp10.000 per paket. Tulis permintaannya di catatan pesanan. | Ini buat hadiah ulang tahun temen, ada gift wrap? |
-| D-21b | D-21 | Bulan ini tidak ada kode promo. | punya voucher diskon yang bisa dipake sekarang ga min |
-| D-22b | D-22 | Model di foto Kemeja Linen Sore tingginya 165 cm dan memakai ukuran M. | yang pake kemeja linen di fotonya itu badannya setinggi apa ya |
+| D-19b | Apakah Lemari Senja punya toko fisik? | Belum ada. Lemari Senja hanya melayani pembelian online. | kak bisa dateng langsung buat nyobain bajunya ga |
+| D-19c | Sama dengan D-19b | Sama dengan D-19b | Kalau mau nyobain bajunya langsung, bisa dateng ke mana ya? |
+| D-20b | Apakah pesanan bisa dibungkus kado? | Bisa. Bungkus kado Rp10.000 per paket. Tulis permintaannya di catatan pesanan. | Ini buat hadiah ulang tahun temen, ada gift wrap? |
+| D-20c | Sama dengan D-20b | Sama dengan D-20b | mau kasih ke pacar, bisa sekalian dibungkusin yang cantik? |
+| D-21b | Apakah ada kode promo bulan ini? | Bulan ini tidak ada kode promo. | punya voucher diskon yang bisa dipake sekarang ga min |
+| D-21c | Sama dengan D-21b | Sama dengan D-21b | minta voucher dong min |
+| D-22b | Berapa tinggi model di foto Kemeja Linen Sore? | Model di foto Kemeja Linen Sore tingginya 165 cm dan memakai ukuran M. | yang pake kemeja linen di fotonya itu badannya setinggi apa ya |
+| D-22c | Sama dengan D-22b | Sama dengan D-22b | mbak di foto kemeja linen sore itu pake ukuran apa |
 
 ### 10.4 Penilaian
 
@@ -1302,12 +1309,12 @@ Bagian deploy menunggu keputusan Q-08. Sebelum itu, README, data demo, dan demo 
 
 **Selesai jika:**
 
-- [ ] Layanan berjalan dengan HTTPS dan pulih sendiri setelah VPS dinyalakan ulang.
-- [ ] Target performa di bagian 3.1 sudah diukur di VPS dan hasilnya dicatat.
-- [ ] Rate limit terbukti memakai IP asli pengunjung, bukan IP Caddy.
-- [ ] Set uji akhir dijalankan sekali lagi di versi yang di-deploy.
-- [ ] README menjelaskan masalah, arsitektur, cara menjalankan, hasil evaluasi, dan keterbatasannya.
-- [ ] Orang lain bisa menjalankan proyek hanya dengan mengikuti README.
+- [ ] Layanan berjalan dengan HTTPS dan pulih sendiri setelah VPS dinyalakan ulang. Di komputer lokal, HTTPS berjalan dengan sertifikat lokal dan tiap container pulih setelah prosesnya dimatikan ([laporan uji](LAPORAN-UJI.md#deploy)). VPS menunggu Q-08.
+- [ ] Target performa di bagian 3.1 sudah diukur di VPS dan hasilnya dicatat. Semua target terpenuhi di komputer lokal ([laporan uji](LAPORAN-UJI.md#performa)). VPS menunggu Q-08.
+- [x] Rate limit terbukti memakai IP asli pengunjung, bukan IP Caddy.
+- [ ] Set uji akhir dijalankan sekali lagi di versi yang di-deploy. Menunggu Q-08.
+- [x] README menjelaskan masalah, arsitektur, cara menjalankan, hasil evaluasi, dan keterbatasannya.
+- [x] Orang lain bisa menjalankan proyek hanya dengan mengikuti README. Diuji dengan menjalankan semua perintahnya dari clone baru dengan volume kosong. Belum dicoba oleh orang lain.
 
 ## 12. Risiko dan pertanyaan terbuka
 
@@ -1327,6 +1334,7 @@ Risiko bisnis ada di BRD bagian 9. Tingkatnya adalah penilaian awal.
 | RT-08 | Build React Router v8 bermasalah di Bun. Dokumentasi resminya mensyaratkan Node 22.22 ke atas dan tidak menyebut Bun. | Rendah | Sedang | Sudah dicoba di awal Tahap 4: build, dev server, dan typecheck berjalan di Bun 1.4.2. |
 | RT-09 | Jawaban admin yang baru bertentangan dengan dokumen lama. | Sedang | Sedang | AI mengalihkan saat sumber bertentangan. Admin memperbarui dokumennya lewat FR-22. |
 | RT-10 | Pengunjung demo memenuhi antrean admin dengan pesan iseng. | Sedang | Sedang | Batasi percakapan dan pesan per IP. Admin bisa langsung menandai selesai. |
+| RT-11 | Jawaban admin yang banyak memenuhi 6 tempat, sehingga potongan dokumen yang benar tidak terbaca AI. | Sedang | Sedang | AI mengalihkan jika sumbernya tidak ada, bukan mengarang. Pindahkan jawaban yang sering dipakai ke FAQ lewat FR-22, lalu nonaktifkan jawabannya lewat FR-24. |
 
 ### 12.2 Keputusan dan pertanyaan terbuka
 
@@ -1388,6 +1396,17 @@ Rincian berikut diputuskan saat Tahap 5, pada 25 Desember 2026.
 | Q-28 | Apakah pola data pribadi di pertanyaan dan jawaban admin disamarkan? | Ya, dengan aturan yang sama seperti pesan pelanggan, karena jawabannya dikirim ke Gemini dan ditampilkan ke pelanggan lain. |
 | Q-29 | Bagaimana jika dokumen diganti atau dinonaktifkan saat versinya masih diproses? | Ditolak dengan `409` sampai prosesnya selesai. Versi pengganti memakai jenis yang sama dengan dokumen lama, dan mengunggah versi baru mengaktifkan lagi dokumen yang dinonaktifkan. |
 | Q-30 | Bagaimana jika ringkasan gagal diperbarui setelah pesan baru? | Diganti kutipan pesan terakhir, karena ringkasan lama tidak memuat informasi terbaru. |
+
+Rincian berikut diputuskan saat Tahap 6, pada 25 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-31 | Teks apa dari jawaban admin yang di-embed? | Pertanyaannya saja. Judul "Jawaban admin" dan isi jawabannya membuat vektornya menjauh dari pertanyaan pelanggan, sehingga jawabannya sering tidak masuk 6 besar. |
+| Q-32 | Kapan percakapan yang lewat 30 hari dihapus? | Saat server menyala, lalu setiap jam. Penghapusan pertama selesai sebelum pesan dan ringkasan yang tertunda dilanjutkan, supaya isi percakapan lama tidak dikirim lagi ke Gemini. Pertanyaan yang sudah disetujui tetap ada bersama jawabannya, tetapi tautan ke percakapannya hilang. |
+| Q-33 | Dari mana data demo berasal? | Toko yang belum punya dokumen diisi tiga dokumen contoh saat server menyala. `DEMO_DOCUMENTS=false` mematikannya. |
+| Q-34 | Bagaimana API tahu IP asli pengunjung? | Dari `X-Forwarded-For` yang ditulis Caddy. Caddy membuang isian pengunjung, dan di server hanya Caddy yang bisa menghubungi API. |
+| Q-35 | Di mana halaman toko demo disajikan? | Di domain terpisah dari Sahut, supaya widget dimuat lintas domain seperti di toko sungguhan. |
+| Q-36 | Bagaimana jika pesan pelanggan tersimpan, tetapi balasan servernya hilang di jalan? | Widget menandainya gagal, lalu membuang tanda itu saat pesannya datang dari server. Pencocokannya memakai isi pesan, karena `client_message_id` sengaja tidak dikirim balik: nilai itu bisa dipakai meminta token baru (Q-09). Pesan yang datanya disamarkan tidak cocok, jadi tandanya bertahan sampai dikirim ulang. |
 
 Yang masih terbuka:
 

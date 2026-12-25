@@ -14,7 +14,7 @@ Baca bagian PRD yang terkait sebelum mengerjakan tugas. Jika instruksi, BRD, dan
 | `apps/dashboard` | Dashboard admin, React Router v8 | Ada |
 | `apps/widget` | Widget chat, React + Vite, satu file script, dan halaman toko demo | Ada |
 | `backend` | FastAPI, RAG, CLI, dan evaluasi | Ada |
-| `docs` | BRD dan PRD | Ada |
+| `docs` | BRD, PRD, dan laporan uji | Ada |
 
 Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam subfolder.
 
@@ -23,14 +23,14 @@ Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam s
 | | Dashboard | Widget | Backend |
 |---|---|---|---|
 | Dev | `bun run dev` | `bun run dev` | `uv run uvicorn sahut.api.app:create_app --factory --reload --no-access-log` |
-| Build | `bun run build` | `bun run build` | `docker compose build api` |
+| Build | `bun run build` | `bun run build` | `docker compose build` |
 | Test | `bun run test`, `bun run test:browser`, dan `bun run test:e2e` | `bun run test` dan `bun run test:browser` | `uv run pytest -q` |
 | Lint | `bun run lint` | `bun run lint` | `uv run ruff check . && uv run ruff format --check .` |
-| Typecheck | `bun run typecheck` | `bun run typecheck` | `uv run mypy src tests` |
+| Typecheck | `bun run typecheck` | `bun run typecheck` | `uv run mypy src tests scripts` |
 
 Jalankan perintah dashboard dari `apps/dashboard/` dan perintah widget dari `apps/widget/`. Di keduanya, `bun run mock` menyalakan demo dengan API tiruan, dijelaskan di [apps/dashboard/README.md](apps/dashboard/README.md) dan [apps/widget/README.md](apps/widget/README.md). `test:e2e` menjalankan dashboard dan widget dengan API dan PostgreSQL asli serta LLM tiruan.
 
-Jalankan perintah backend dari `backend/`. Test dan server membutuhkan PostgreSQL: `docker compose up -d --wait db`. PostgreSQL dan API menyala bersama dengan `docker compose up -d --build --wait`. Perintah kalibrasi dan evaluasi ada di [backend/README.md](backend/README.md).
+Jalankan perintah backend dari `backend/`. Test dan server membutuhkan PostgreSQL: `docker compose up -d --wait db`. Seluruh layanan menyala bersama dengan `docker compose up -d --build --wait`: dashboard di <http://localhost:8080>, toko demo di <http://localhost:8081>, dan API di <http://localhost:8000/docs>. Perintah kalibrasi, evaluasi, dan pengukuran performa ada di [backend/README.md](backend/README.md). Langkah deploy ada di [README.md](README.md#deploy-ke-server).
 
 Jangan mengarang perintah. Isi tabel ini di commit yang sama saat perintahnya dibuat, setelah dicoba dan berhasil.
 

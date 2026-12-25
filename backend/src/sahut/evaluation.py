@@ -8,7 +8,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from statistics import median
+from statistics import median, quantiles
+from time import perf_counter
 from typing import Literal
 
 from pydantic import BaseModel
@@ -18,7 +19,7 @@ from . import prompt
 from .answers import approve, save_draft
 from .config import DOCUMENTS, EVALS, Settings
 from .database import FailedQuestion
-from .documents import PREFIXES
+from .documents import PREFIXES, document_paths
 from .knowledge import PgIndex
 from .models import ChatMessage, Decision, RetrievedChunk, Search, SourceType
 from .pipeline import Pipeline
@@ -51,6 +52,8 @@ class LearningCase(BaseModel):
 
     id: str
     failed_question_id: str
+    # Pertanyaan yang ditulis ulang admin. Kosong jika pesan aslinya dipakai.
+    admin_question: str | None = None
     admin_answer: str
     question: str
     expected_answer: str
@@ -63,9 +66,12 @@ class Dataset(BaseModel):
     learning_cases: list[LearningCase] = []
 
     def taught(self) -> dict[str, str]:
-        """Pertanyaan asal tiap jawaban admin, sekaligus judul potongannya."""
+        """Pertanyaan pada tiap jawaban admin, sekaligus judul potongannya."""
         asked = {case.id: case.question for case in self.cases}
-        return {c.id: asked[c.failed_question_id] for c in self.learning_cases}
+        return {
+            c.id: c.admin_question or asked[c.failed_question_id]
+            for c in self.learning_cases
+        }
 
     def repeated(self) -> list[Case]:
         """Pertanyaan ulang untuk M-04, dengan jawaban admin sebagai sumbernya."""
@@ -130,9 +136,12 @@ async def calibrate(
     rows = []
     scores: dict[str, list[float]] = {"answered": [], "handoff": []}
     hits = 0
+    times = []
     print("ID     Skor teratas   Peringkat sumber acuan")
     for case in dataset.cases:
+        start = perf_counter()
         chunks = await index.search(case.question, case.history, total_chunks)
+        times.append((perf_counter() - start) * 1000)
         score = chunks[0].score
         expected = case.expected
         positions = ranks(expected, chunks)
@@ -166,6 +175,8 @@ async def calibrate(
         )
     total = len(scores["answered"])
     print(f"hit@6: {hits}/{total}")
+    middle, p95 = median(times), quantiles(times, n=20)[-1]
+    print(f"Embedding dan pencarian: median {middle:.0f} ms, p95 {p95:.0f} ms")
     if output:
         output.write_text(
             json.dumps(
@@ -175,6 +186,7 @@ async def calibrate(
                     "summary": summary,
                     "hit_at_6": hits,
                     "total_answered": total,
+                    "search_ms": {"median": middle, "p95": p95},
                 },
                 indent=2,
                 ensure_ascii=False,
@@ -226,10 +238,9 @@ def fingerprint(
     search: str = "memory",
 ) -> dict[str, str | int | float | None]:
     documents = hashlib.sha256()
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and not path.name.startswith("."):
-            documents.update(path.name.encode())
-            documents.update(hashlib.sha256(path.read_bytes()).digest())
+    for path in document_paths(directory):
+        documents.update(path.name.encode())
+        documents.update(hashlib.sha256(path.read_bytes()).digest())
     return {
         "search": search,
         "model": settings.gemini_model,
@@ -310,20 +321,17 @@ INCOMPLETE_EXIT = 4
 async def teach(index: PgIndex, settings: Settings, dataset: Dataset) -> None:
     """Tulis dan setujui jawaban admin lewat jalur yang sama dengan dashboard."""
     taught = dataset.taught()
-    for case in dataset.learning_cases:
+    # Satu jawaban bisa diuji dengan beberapa kalimat ulang.
+    answers = {taught[c.id]: c.admin_answer for c in dataset.learning_cases}
+    for question, answer in answers.items():
         async with AsyncSession(index.engine) as session, session.begin():
-            item = FailedQuestion(question=taught[case.id], status="new")
+            item = FailedQuestion(question=question, status="new")
             session.add(item)
             await session.flush()
-            save_draft(session, item, None, item.question, case.admin_answer)
+            save_draft(session, item, None, question, answer)
             question_id = item.id
         await approve(
-            index.engine,
-            index.encoder,
-            settings,
-            question_id,
-            taught[case.id],
-            case.admin_answer,
+            index.engine, index.encoder, settings, question_id, question, answer
         )
 
 

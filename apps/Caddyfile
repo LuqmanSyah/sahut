@@ -1,0 +1,54 @@
+# Dua alamat: Sahut (dashboard, API, dan widget.js) dan halaman toko demo.
+# Alamat berupa port memakai HTTP. Untuk alamat berupa domain, Caddy mengurus
+# sertifikat HTTPS dan pengalihan dari HTTP.
+{
+	# Log kesalahan tanpa alamat IP dan header (NF-19).
+	log {
+		format filter {
+			request>remote_ip delete
+			request>remote_port delete
+			request>client_ip delete
+			request>headers delete
+		}
+	}
+}
+
+(proxy) {
+	reverse_proxy api:8000
+}
+
+{$SAHUT_SITE::8080} {
+	encode
+	handle /api/* {
+		# Dokumen maksimal 2 MB, diperiksa lagi oleh API.
+		request_body {
+			max_size 3MB
+		}
+		import proxy
+	}
+	handle /ws/* {
+		import proxy
+	}
+	# Nama berkas di /assets memuat hash isinya, jadi boleh disimpan browser selamanya.
+	handle /assets/* {
+		root /srv/dashboard
+		header {
+			Cache-Control "public, max-age=31536000, immutable"
+			match status 2xx
+		}
+		file_server
+	}
+	handle {
+		root /srv/dashboard
+		header Cache-Control no-cache
+		try_files {path} /index.html
+		file_server
+	}
+}
+
+{$STORE_SITE::8081} {
+	encode
+	header Cache-Control no-cache
+	root /srv/store
+	file_server
+}

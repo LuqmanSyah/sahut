@@ -248,6 +248,7 @@ def test_calibration(tmp_path: Path, index: Mock, chunk: RetrievedChunk) -> None
     assert len(output["cases"]) == 31 and output["total_answered"] == 19
     assert output["summary"]["handoff"]["median"] == chunk.score
     assert output["cases"][6]["ranks"] == [1]
+    assert 0 <= output["search_ms"]["median"] <= output["search_ms"]["p95"]
 
 
 LEARNING = {
@@ -365,7 +366,9 @@ def test_teaching_uses_approved_answers(engine: AsyncEngine) -> None:
         return await index.search(dataset.learning_cases[1].question, [], 6)
 
     chunks = asyncio.run(learn())
-    assert len(chunks) == len(dataset.learning_cases)
-    assert {c.heading for c in chunks} == set(dataset.taught().values())
+    # Dua pertanyaan ulang untuk jawaban yang sama tidak membuat potongan ganda.
+    questions = set(dataset.taught().values())
+    assert len(chunks) == len(questions) < len(dataset.learning_cases)
+    assert {c.heading for c in chunks} == questions
     for case in dataset.repeated():
         assert hit(case.expected, chunks)

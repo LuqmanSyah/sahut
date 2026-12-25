@@ -17,6 +17,7 @@ export const loadingError = "Chat sedang tidak bisa dimuat.";
 export const typingLabel = "AI sedang mengetik";
 export const reconnectLabel = "Menyambungkan ulang...";
 const missing = "Balasan belum diterima. Coba kirim pesan lagi.";
+const unsent = "Gagal terkirim";
 export type State = {
   open: boolean;
   phase: "idle" | "loading" | "ready" | "error";
@@ -104,7 +105,24 @@ type Action =
   | { type: "timeout" }
   | { type: "tick"; remaining: number };
 
+// Balasan POST bisa hilang padahal pesannya tersimpan, misalnya saat sinyal putus.
+// Jika pesan itu lalu datang dari server, satu tanda gagal dengan isi sama dibuang.
 export function reduce(s: State, a: Action): State {
+  const next = step(s, a);
+  const known = new Set(s.messages.map((m) => m.seq));
+  if (a.type === "sent") known.add(a.message.seq);
+  const failed = [...next.failed];
+  for (const { sender, seq, body } of next.messages) {
+    if (sender !== "customer" || known.has(seq)) continue;
+    const index = failed.findIndex((m) => m.body.trim() === body);
+    if (index >= 0) failed.splice(index, 1);
+  }
+  if (failed.length === next.failed.length) return next;
+  const error = next.error === unsent && !failed.length ? "" : next.error;
+  return { ...next, failed, error };
+}
+
+function step(s: State, a: Action): State {
   switch (a.type) {
     case "patch":
       return { ...s, ...a.values };
@@ -173,7 +191,7 @@ export function reduce(s: State, a: Action): State {
         return {
           ...next,
           failed: [...s.failed, s.pending],
-          error: "Gagal terkirim",
+          error: unsent,
         };
       if (a.status === 429) {
         const remaining = a.seconds ?? 60;

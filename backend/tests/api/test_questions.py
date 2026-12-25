@@ -224,6 +224,14 @@ def test_update_requires_fresh_approval(
     assert ANSWER in old
 
 
+def test_only_the_question_is_embedded(
+    admin: TestClient, url: str, encoder: FakeEncoder
+) -> None:
+    with patch.object(encoder, "encode", wraps=encoder.encode) as encode:
+        publish(admin, url)
+    encode.assert_called_once_with([QUESTION], query=False)
+
+
 def test_deactivate_and_republish(admin: TestClient, url: str, db: Store) -> None:
     publish(admin, url)
     item = action(admin, url, "deactivate").json()

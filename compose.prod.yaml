@@ -1,0 +1,37 @@
+# Untuk server dengan domain. Dipakai jika .env di server memuat
+# COMPOSE_FILE=compose.yaml:compose.prod.yaml.
+x-service: &service
+  # Log bawaan Docker tidak dibatasi ukurannya. Driver ini menyimpan paling banyak 100 MB.
+  logging:
+    driver: local
+
+services:
+  db:
+    <<: *service
+    ports: !reset []
+
+  api:
+    <<: *service
+    ports: !reset []
+    environment:
+      ADMIN_ORIGINS: https://${SAHUT_DOMAIN:?Isi SAHUT_DOMAIN di .env}
+      WIDGET_ORIGINS: https://${STORE_DOMAIN:?Isi STORE_DOMAIN di .env}
+
+  web:
+    <<: *service
+    build:
+      args:
+        SAHUT_URL: https://${SAHUT_DOMAIN}
+    environment:
+      SAHUT_SITE: ${SAHUT_DOMAIN}
+      STORE_SITE: ${STORE_DOMAIN}
+    ports: !override
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      # Sertifikat HTTPS.
+      - caddy:/data
+
+volumes:
+  caddy:

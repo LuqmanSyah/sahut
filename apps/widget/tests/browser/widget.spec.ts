@@ -214,10 +214,20 @@ test("gagal terkirim tetap bisa dikirim ulang setelah pesan baru", async ({
   expect(requests[2]).toEqual(requests[0]);
   await expect(page.locator(".failed")).toHaveCount(0);
 });
+// Event untuk pesan sendiri ikut hilang, seperti saat sinyal putus setelah mengirim.
+async function dropOwnEvents(page: Page) {
+  await page.routeWebSocket("**/ws/widget", (ws) => {
+    const server = ws.connectToServer();
+    server.onMessage((event) => {
+      if (!String(event).includes('"sender":"customer"')) ws.send(event);
+    });
+  });
+}
 for (const existing of [true, false]) {
   test(`respons hilang, kirim ulang satu kali, ada token ${existing}`, async ({
     page,
   }) => {
+    await dropOwnEvents(page);
     await open(page);
     if (existing) {
       await send(page, "harga");
@@ -236,6 +246,34 @@ for (const existing of [true, false]) {
     ).toHaveCount(1);
   });
 }
+test("respons hilang, tetapi pesannya datang lewat WebSocket", async ({
+  page,
+}) => {
+  await open(page);
+  await send(page, "harga");
+  await expect(page.locator(".ai")).toHaveCount(1);
+  await send(page, "hilang");
+  await expect(page.locator(".ai")).toHaveCount(2);
+  await expect(page.locator(".failed")).toHaveCount(0);
+  await expect(page.locator(".customer p")).toHaveText(["harga", "hilang"]);
+});
+test("respons hilang saat koneksi putus, tanda gagal hilang setelah tersambung", async ({
+  page,
+}) => {
+  await dropOwnEvents(page);
+  await open(page);
+  await send(page, "harga");
+  await expect(page.locator(".ai")).toHaveCount(1);
+  await send(page, "hilang putus");
+  await expect(alert(page)).toHaveText("Gagal terkirim");
+  await expect(page.locator(".ai")).toHaveCount(2, { timeout: 11000 });
+  await expect(page.locator(".failed")).toHaveCount(0);
+  await expect(alert(page)).toHaveText("");
+  await expect(page.locator(".customer p")).toHaveText([
+    "harga",
+    "hilang putus",
+  ]);
+});
 
 test("429 mengembalikan tulisan, mengumumkan awal dan akhir saja", async ({
   page,

@@ -165,6 +165,31 @@ def test_processing_resumes_after_restart(make_client: MakeClient, db: Store) ->
     assert db.run("SELECT count(*) FROM knowledge_chunks") == [(2,)]
 
 
+def test_empty_store_starts_with_demo_documents(
+    make_client: MakeClient, db: Store
+) -> None:
+    add_admin(db)
+    active = "SELECT count(*) FROM document_versions WHERE status = 'active'"
+    with make_client(demo_documents=True) as client:
+        eventually(lambda: db.run(active) == [(3,)])
+        login(client)
+        items = client.get(f"{API}/admin/documents").json()["items"]
+        assert {i["filename"]: i["type"] for i in items} == {
+            "faq.md": "faq",
+            "katalog.csv": "catalog",
+            "kebijakan.md": "policy",
+        }
+        token = start(client, "Kemeja Linen Sore").json()["token"]
+        assert wait_messages(client, token, 2)[-1]["sources"]
+        for item in items:
+            url = f"{API}/admin/documents/{item['id']}/deactivate"
+            assert client.post(url, headers={"Origin": ADMIN_ORIGIN}).status_code == 200
+    # Dokumen yang sengaja dinonaktifkan admin tidak kembali.
+    with make_client(demo_documents=True):
+        assert db.run("SELECT count(*) FROM documents WHERE is_active") == [(0,)]
+        assert db.run("SELECT count(*) FROM documents") == [(3,)]
+
+
 def test_document_pages(admin: TestClient) -> None:
     ids = [upload(admin).json()["id"] for _ in range(5)][::-1]
     seen: list[str] = []

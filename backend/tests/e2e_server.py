@@ -132,6 +132,7 @@ def main() -> None:
             "admin_origins": [ORIGIN],
             "retrieval_min_score": 0.1,
             "summary_refresh_seconds": 0.5,
+            "demo_documents": False,
             # Semua percakapan uji datang dari satu IP.
             "ip_messages_per_minute": 1000,
             "ip_messages_per_day": 1000,

@@ -1,0 +1,7 @@
+**/node_modules
+**/build
+**/dist
+**/tests
+**/test-results
+**/playwright-report
+**/.react-router

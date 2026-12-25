@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from .config import DOCUMENTS, Settings
 from .database import Document, DocumentVersion, KnowledgeChunk
-from .documents import document_type, parse_content
+from .documents import document_paths, document_type, parse_content
 from .embedding import Vectors
 from .models import ChatMessage, Chunk, DocumentType, RetrievedChunk
 from .retrieval import Encoder, search_queries
@@ -218,6 +218,24 @@ async def pending_versions(engine: AsyncEngine) -> list[UUID]:
         return list(result)
 
 
+async def add_example_documents(
+    session: AsyncSession,
+    encoder: TextEncoder,
+    settings: Settings,
+    directory: Path = DOCUMENTS,
+) -> dict[str, UUID]:
+    """Simpan isi folder berstatus processing. Hasilnya ID versi tiap berkas."""
+    versions = {}
+    for path in document_paths(directory):
+        raw, kind = path.read_bytes(), document_type(path)
+        chunks = parse_content(
+            path.name, raw, kind, encoder.count, settings.chunk_max_tokens
+        )
+        version = await add_document(session, path.name, raw, kind, chunks)
+        versions[path.name] = version.id
+    return versions
+
+
 async def replace_documents(
     engine: AsyncEngine,
     encoder: TextEncoder,
@@ -230,17 +248,11 @@ async def replace_documents(
         if not str(name).endswith(("_eval", "_test")):
             raise ValueError("Hanya database evaluasi yang boleh dikosongkan.")
         await connection.execute(text("TRUNCATE documents, failed_questions CASCADE"))
-    for path in sorted(directory.iterdir()):
-        if not path.is_file() or path.name.startswith("."):
-            continue
-        raw, kind = path.read_bytes(), document_type(path)
-        chunks = parse_content(
-            path.name, raw, kind, encoder.count, settings.chunk_max_tokens
-        )
-        async with AsyncSession(engine) as session, session.begin():
-            version_id = (await add_document(session, path.name, raw, kind, chunks)).id
+    async with AsyncSession(engine) as session, session.begin():
+        versions = await add_example_documents(session, encoder, settings, directory)
+    for name, version_id in versions.items():
         if await process_version(engine, encoder, settings, version_id) != "active":
-            raise ValueError(f"Dokumen {path.name} gagal diproses.")
+            raise ValueError(f"Dokumen {name} gagal diproses.")
     async with engine.connect() as connection:
         return (
             await connection.scalar(select(func.count()).select_from(KnowledgeChunk))

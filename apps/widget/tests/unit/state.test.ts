@@ -48,9 +48,72 @@ test("merge mengurutkan seq dan menjaga pesan pertama", () => {
   const sent = reduce(received, { type: "sent", message: customer });
   expect(sent.messages).toEqual([customer, reply]);
   expect(sent.pending).toBeUndefined();
-  const failed = reduce(received, { type: "reject", status: 0, message: "" });
-  expect(failed.messages).toEqual(sent.messages);
+});
+const lost = { type: "reject", status: 0, message: "" } as const;
+test("pesan yang tersimpan tidak ditandai gagal meski balasan POST hilang", () => {
+  // Pesannya sudah datang lewat WebSocket sebelum POST gagal.
+  const stored = reduce(received, lost);
+  expect(stored.messages).toEqual([customer, reply]);
+  expect(stored.failed).toEqual([]);
+  expect(stored.error).toBe("");
+
+  // Pesannya baru datang setelah koneksi tersambung lagi.
+  const failed = reduce(sending, lost);
   expect(failed.failed).toEqual([input]);
+  expect(failed.error).toBe("Gagal terkirim");
+  const other = { ...customer, body: "dari tab lain" };
+  expect(reduce(failed, { type: "receive", messages: [other] }).failed).toEqual(
+    [input],
+  );
+  const synced = reduce(failed, {
+    type: "receive",
+    messages: [customer, reply],
+  });
+  expect(synced.messages).toEqual([customer, reply]);
+  expect(synced.failed).toEqual([]);
+  expect(synced.error).toBe("");
+});
+test("pesan lama yang isinya sama tidak menghapus tanda gagal", () => {
+  const before: State = { ...start, messages: [customer, reply] };
+  const again = { body: " halo ", client_message_id: "id-2" };
+  const failed = reduce(
+    reduce(before, { type: "send", input: again, keepDraft: false }),
+    lost,
+  );
+  expect(failed.failed).toEqual([again]);
+  const history = reduce(failed, {
+    type: "receive",
+    messages: [customer, reply],
+  });
+  expect(history.failed).toEqual([again]);
+  const arrived = reduce(failed, {
+    type: "receive",
+    messages: [{ ...customer, seq: 3 }],
+  });
+  expect(arrived.failed).toEqual([]);
+});
+test("satu pesan yang datang hanya menghapus satu tanda gagal", () => {
+  const again = { ...input, client_message_id: "id-2" };
+  const once = reduce(sending, lost);
+  const twice = reduce(
+    reduce(once, { type: "send", input: again, keepDraft: false }),
+    lost,
+  );
+  expect(twice.failed).toEqual([input, again]);
+  const one = reduce(twice, { type: "receive", messages: [customer] });
+  expect(one.failed).toEqual([again]);
+  expect(one.error).toBe("Gagal terkirim");
+  const both = reduce(one, {
+    type: "receive",
+    messages: [customer, { ...customer, seq: 2 }],
+  });
+  expect(both.failed).toEqual([]);
+  expect(both.error).toBe("");
+
+  // Kirim ulang satu pesan tidak menghapus tanda gagal pesan lain yang isinya sama.
+  const resending = reduce(twice, { type: "send", input, keepDraft: true });
+  const resent = reduce(resending, { type: "sent", message: customer });
+  expect(resent.failed).toEqual([again]);
 });
 test("riwayat lama tidak diumumkan, hanya balasan baru yang dihitung", () => {
   const history = reduce(start, {

@@ -2,7 +2,7 @@
 
 Dashboard admin Lemari Senja: antrean percakapan, balasan, pertanyaan yang gagal dijawab, dan dokumen toko. Dibuat dengan React Router v8 (`ssr: false`), sehingga hasil build-nya file statis di `build/client`.
 
-Jalankan semua perintah dari `apps/dashboard` setelah `bun install`.
+Dari akar repo, `docker compose up -d --build --wait` menyajikan hasil build itu bersama API di <http://localhost:8080>. Untuk pengembangan, jalankan semua perintah dari `apps/dashboard` setelah `bun install`.
 
 ## Demo tanpa backend dan Gemini
 
