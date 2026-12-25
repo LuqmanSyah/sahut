@@ -86,12 +86,21 @@ test("act mengembalikan hasil atau pesan penolakan server", async () => {
     ok: true,
     result: 42,
     problem: null,
+    unsure: false,
   });
-  expect(await act(request, fail(409))).toEqual({
-    ok: false,
-    result: null,
-    problem: "Gagal.",
-  });
+  // Tanpa jawaban yang jelas, perubahannya mungkin sudah tersimpan.
+  for (const [status, unsure] of [
+    [409, false],
+    [422, false],
+    [0, true],
+    [502, true],
+  ] as const)
+    expect(await act(request, fail(status))).toEqual({
+      ok: false,
+      result: null,
+      problem: "Gagal.",
+      unsure,
+    });
 });
 
 test("act mengarahkan sesi habis ke login", async () => {

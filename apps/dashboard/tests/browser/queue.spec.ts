@@ -20,9 +20,9 @@ test("antrean mendahulukan yang terlama dan menghitung yang perlu dibalas", asyn
   const list = rows(page);
   await expect(list).toHaveText([
     /9 jam.*Menunggu.*“Rok Plisket Kala muat pinggang 85 cm\?”.*AI tidak tersedia/,
-    /3 jam 10 menit.*Menunggu.*jahitan sobek.*Komplain/,
-    /22 menit.*Perlu dibalas.*LS-72.*Menanyakan pesanan/,
-    /Baru saja.*Menunggu.*toko fisiknya.*Jawaban tidak ada di dokumen/,
+    /3 jam 10 menit.*Menunggu.*jahitan sobek.*Komplain, ringkasan dibuat AI$/,
+    /22 menit.*Perlu dibalas.*LS-72.*Menanyakan pesanan, ringkasan dibuat AI$/,
+    /Baru saja.*Menunggu.*toko fisiknya.*Jawaban tidak ada di dokumen$/,
     /Sudah dibalas.*Ditangani.*langsung dengan admin.*Minta bicara dengan admin/,
   ]);
   await expect(
@@ -88,6 +88,32 @@ test("Muat lagi mempertahankan 60 percakapan setelah ringkasan berubah", async (
     "Menanyakan pengiriman terakhir.",
   );
   await expect(rows(page)).toHaveCount(60);
+});
+
+test("daftar yang mencapai batas menjelaskan jumlah yang ditampilkan", async ({
+  page,
+}) => {
+  await login(page);
+  const response = await page.request.get(
+    "/api/v1/admin/handoffs?status=open&limit=1",
+  );
+  const { items } = await response.json();
+  await page.route(queue, (route) =>
+    route.fulfill({
+      json: {
+        items: [{ ...items[0], id: crypto.randomUUID() }],
+        next_cursor: "YQ==",
+      },
+    }),
+  );
+  await page.goto("/?halaman=19");
+  await page.getByRole("link", { name: "Muat lagi" }).click();
+  await expect(page).toHaveURL("/?halaman=20");
+  await expect(rows(page)).toHaveCount(20);
+  await expect(
+    page.getByText("Hanya 1.000 teratas yang ditampilkan."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Muat lagi" })).toHaveCount(0);
 });
 
 test("kedua tab menjelaskan antrean kosong", async ({ page }) => {

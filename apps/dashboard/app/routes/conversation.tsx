@@ -23,7 +23,7 @@ import { Button } from "~/components/ui/button";
 import { Label } from "~/components/ui/label";
 import { Textarea } from "~/components/ui/textarea";
 import { api, type Handoff, type Message } from "~/lib/api";
-import { drafts } from "~/lib/drafts";
+import { discardReply, drafts, replyId } from "~/lib/drafts";
 import {
   clock,
   dateTime,
@@ -54,7 +54,7 @@ export async function clientAction({
       api.resolve(id, Number(form.get("last_seq"))),
     );
     if (!outcome.ok) return outcome;
-    drafts.write(id, "");
+    discardReply(id);
     notify("Percakapan ditandai selesai. AI kembali melayani pelanggan.");
     throw redirect("/");
   }
@@ -193,7 +193,6 @@ function History({ messages }: { messages: Message[] }) {
 function Composer({ id }: { id: string }) {
   const { submit, state, data } = useFetcher<typeof clientAction>();
   const [text, setText] = useState(() => drafts.read(id) ?? "");
-  const attempt = useRef({ body: "", messageId: "" });
   const sending = state !== "idle";
   const problem = sending ? null : data?.problem;
 
@@ -204,19 +203,15 @@ function Composer({ id }: { id: string }) {
 
   useEffect(() => {
     if (!data?.ok) return;
-    attempt.current = { body: "", messageId: "" };
     setText("");
-    drafts.write(id, "");
+    discardReply(id);
   }, [data, id]);
 
   function send(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (sending) return;
-    // Isi yang sama memakai ID yang sama, agar pelanggan tidak menerimanya dua kali.
-    if (attempt.current.body !== text)
-      attempt.current = { body: text, messageId: crypto.randomUUID() };
     void submit(
-      { body: text, message_id: attempt.current.messageId },
+      { body: text, message_id: replyId(id, text) },
       { method: "post" },
     );
   }
@@ -264,34 +259,40 @@ function Composer({ id }: { id: string }) {
         role="alert"
         className="mt-2 font-medium text-destructive empty:hidden"
       >
-        {problem && `Balasan belum terkirim. ${problem}`}
+        {problem &&
+          (data?.unsure
+            ? `Balasan belum pasti terkirim. ${problem} Kirim lagi saja, pelanggan tetap hanya menerimanya sekali.`
+            : `Balasan belum terkirim. ${problem}`)}
       </p>
     </form>
   );
 }
 
+/**
+ * Peringatan beserta pesan terakhir saat peringatannya muncul. Pesan yang datang
+ * setelah itu belum dibaca, sehingga server harus menolaknya.
+ */
+type Question = { warning: string; lastSeq: number };
+
 function Resolve({ handoff }: { handoff: Handoff }) {
   const { submit, state, data } = useFetcher<typeof clientAction>();
-  const [warning, setWarning] = useState<string | null>(null);
+  const [question, setQuestion] = useState<Question | null>(null);
   const button = useRef<HTMLButtonElement>(null);
   const busy = state !== "idle";
 
-  function resolve() {
-    const last = handoff.messages.at(-1);
-    void submit({ last_seq: last?.seq ?? 0 }, { method: "post" });
+  function resolve(lastSeq: number) {
+    void submit({ last_seq: lastSeq }, { method: "post" });
   }
 
   function ask() {
     if (busy) return;
-    if (handoff.needs_reply)
-      setWarning(
-        "Pesan terakhir pelanggan belum dibalas. Jika ditandai selesai, AI yang menjawab pesan berikutnya.",
-      );
-    else if (drafts.read(handoff.id))
-      setWarning(
-        "Balasan yang kamu tulis belum dikirim dan akan hilang jika percakapan ini ditandai selesai.",
-      );
-    else resolve();
+    const lastSeq = handoff.messages.at(-1)?.seq ?? 0;
+    const warning = handoff.needs_reply
+      ? "Pesan terakhir pelanggan belum dibalas. Jika ditandai selesai, AI yang menjawab pesan berikutnya."
+      : drafts.read(handoff.id) &&
+        "Balasan yang kamu tulis belum dikirim dan akan hilang jika percakapan ini ditandai selesai.";
+    if (warning) setQuestion({ warning, lastSeq });
+    else resolve(lastSeq);
   }
 
   return (
@@ -306,8 +307,8 @@ function Resolve({ handoff }: { handoff: Handoff }) {
         {!busy && data?.problem}
       </p>
       <AlertDialog
-        open={warning !== null}
-        onOpenChange={(open) => !open && setWarning(null)}
+        open={question !== null}
+        onOpenChange={(open) => !open && setQuestion(null)}
       >
         <AlertDialogContent
           onCloseAutoFocus={(event) => {
@@ -317,10 +318,12 @@ function Resolve({ handoff }: { handoff: Handoff }) {
           }}
         >
           <AlertDialogTitle>Tandai selesai sekarang?</AlertDialogTitle>
-          <AlertDialogDescription>{warning}</AlertDialogDescription>
+          <AlertDialogDescription>{question?.warning}</AlertDialogDescription>
           <AlertDialogFooter>
             <AlertDialogCancel>Batal</AlertDialogCancel>
-            <AlertDialogAction onClick={resolve}>
+            <AlertDialogAction
+              onClick={() => question && resolve(question.lastSeq)}
+            >
               Tandai selesai
             </AlertDialogAction>
           </AlertDialogFooter>

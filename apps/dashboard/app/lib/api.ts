@@ -110,23 +110,29 @@ function post<T>(path: string, valid: Guard<T>, body?: unknown) {
   });
 }
 
+export const PAGE_SIZE = 50;
+
 /** Ambil halaman pertama sampai `pages`, agar "Muat lagi" bertahan saat data dimuat ulang. */
-async function pages<T>(
+async function pages<T extends { id: string }>(
   path: string,
   item: Guard<T>,
   pages: number,
   signal: AbortSignal,
 ) {
-  const items: T[] = [];
+  const items = new Map<string, T>();
   let cursor: string | null = null;
   for (let number = 0; number < pages; number++) {
-    const url: string = `${path}limit=50${cursor ? `&cursor=${cursor}` : ""}`;
+    const url: string = `${path}limit=${PAGE_SIZE}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
     const data = await request(url, page(item), { signal });
-    items.push(...data.items);
+    for (const row of data.items) {
+      // Baris yang pindah urutan di antara dua permintaan bisa terkirim dua kali.
+      items.delete(row.id);
+      items.set(row.id, row);
+    }
     cursor = data.next_cursor;
     if (!cursor) break;
   }
-  return { items, more: cursor !== null };
+  return { items: [...items.values()], more: cursor !== null };
 }
 
 export const api = {

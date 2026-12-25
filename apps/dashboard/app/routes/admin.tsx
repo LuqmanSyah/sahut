@@ -47,7 +47,11 @@ function useLive(conversations: string[] | null) {
     // Beberapa event sering datang bersamaan, jadi cukup dimuat ulang sekali.
     function refresh() {
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => void revalidate(), 150);
+      timer = window.setTimeout(() => {
+        // Sampai daftar yang baru tiba, semua event dianggap penting.
+        known.current = null;
+        void revalidate();
+      }, 150);
     }
     const disconnect = connect({
       onEvent({ type, conversation_id }) {

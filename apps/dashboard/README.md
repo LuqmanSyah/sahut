@@ -33,7 +33,8 @@ await fetch("/mock/drop?seconds=5", { method: "POST" });
 
 - Data diambil lewat REST di `clientLoader`. Event WebSocket hanya menandai bahwa data perlu dimuat ulang.
 - Jika pemuatan ulang gagal, data terakhir tetap tampil beserta pemberitahuannya.
-- Tulisan yang belum terkirim disimpan di `sessionStorage` tab itu, dan dihapus saat keluar.
+- Tulisan yang belum terkirim disimpan di `sessionStorage` tab itu beserta ID pesannya, dan dihapus saat keluar. Mengirim ulang isi yang sama memakai ID yang sama, sehingga pelanggan tidak menerimanya dua kali.
+- Daftar memuat paling banyak 1.000 baris.
 - `app/lib/guard.ts` memeriksa bentuk setiap balasan server. Tipe TypeScript-nya diturunkan dari pemeriksa yang sama.
 - Komponen di `app/components/ui` berasal dari shadcn/ui, lalu dipangkas ke varian yang dipakai.
 
@@ -53,8 +54,8 @@ Diuji pada 25 Desember 2026:
 
 | Pemeriksaan                     | Hasil                                     |
 | ------------------------------- | ----------------------------------------- |
-| Chrome, API tiruan              | 27 dari 27 lulus                          |
-| Firefox, API tiruan             | 27 dari 27 lulus                          |
+| Chrome, API tiruan              | 30 dari 30 lulus                          |
+| Firefox, API tiruan             | 30 dari 30 lulus                          |
 | Chrome, API asli bersama widget | 2 dari 2 lulus                            |
 | axe WCAG 2.2 AA                 | Tidak ada pelanggaran di state yang diuji |
 | Lebar 320 px                    | Tidak ada gulir horizontal                |

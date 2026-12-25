@@ -2,13 +2,13 @@ import { Link } from "react-router";
 import { HandoffBadge } from "~/components/badges";
 import {
   Empty,
+  LoadMore,
   PageError,
   PageHeader,
   StaleNotice,
   TabLinks,
 } from "~/components/page";
 import { Sun } from "~/components/sun";
-import { Button } from "~/components/ui/button";
 import { api, type HandoffItem } from "~/lib/api";
 import { dateTime, duration, reasons } from "~/lib/format";
 import { load, pageCount } from "~/lib/route";
@@ -54,6 +54,7 @@ function Row({ item, now }: { item: HandoffItem; now: number }) {
         </Link>
         <p className="mt-1 text-sm text-muted-foreground">
           {reasons[item.reason]}
+          {item.summary && ", ringkasan dibuat AI"}
         </p>
       </div>
     </li>
@@ -95,16 +96,7 @@ export default function Queue({ loaderData }: Route.ComponentProps) {
           </p>
         </Empty>
       )}
-      {more && (
-        <Button asChild variant="outline" className="mt-6">
-          <Link
-            to={`/?${open ? "" : "selesai&"}halaman=${amount + 1}`}
-            preventScrollReset
-          >
-            Muat lagi
-          </Link>
-        </Button>
-      )}
+      {more && <LoadMore to={open ? "/?" : "/?selesai&"} amount={amount} />}
     </>
   );
 }

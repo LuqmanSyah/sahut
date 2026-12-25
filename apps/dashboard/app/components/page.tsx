@@ -5,6 +5,8 @@ import {
   useRevalidator,
   useRouteLoaderData,
 } from "react-router";
+import { PAGE_SIZE } from "~/lib/api";
+import { MAX_PAGES } from "~/lib/route";
 import type { clientLoader } from "~/routes/admin";
 import { Button } from "./ui/button";
 
@@ -96,6 +98,24 @@ export function QueueLink() {
 export function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="rounded-lg bg-muted px-5 py-10 text-center">{children}</div>
+  );
+}
+
+/** Halaman berikutnya ditambahkan ke daftar yang sudah tampil. */
+export function LoadMore({ to, amount }: { to: string; amount: number }) {
+  if (amount >= MAX_PAGES)
+    return (
+      <p className="mt-6 text-muted-foreground">
+        Hanya {(MAX_PAGES * PAGE_SIZE).toLocaleString("id-ID")} teratas yang
+        ditampilkan.
+      </p>
+    );
+  return (
+    <Button asChild variant="outline" className="mt-6">
+      <Link to={`${to}halaman=${amount + 1}`} preventScrollReset>
+        Muat lagi
+      </Link>
+    </Button>
   );
 }
 

@@ -853,7 +853,7 @@ Semua endpoint berikut membutuhkan cookie sesi, kecuali login.
 | `POST` | `/admin/failed-questions/{id}/restore` | Mengembalikan pertanyaan yang diabaikan | FR-17 |
 | `POST` | `/admin/failed-questions/{id}/deactivate` | Berhenti memakai jawaban yang disetujui | FR-24 |
 
-Daftar memakai pagination dengan parameter `cursor` dan `limit` (maksimal 50). Endpoint `GET /healthz` tersedia untuk pemeriksaan Docker dan tidak dibuka lewat Caddy.
+Daftar memakai pagination dengan parameter `cursor` dan `limit` (maksimal 50). Isi `cursor` diambil dari `next_cursor` halaman sebelumnya. Endpoint `GET /healthz` tersedia untuk pemeriksaan Docker dan tidak dibuka lewat Caddy.
 
 **`GET /admin/handoffs/{id}`**
 
@@ -1335,10 +1335,10 @@ Rincian berikut diputuskan saat Tahap 4, pada 25 Desember 2026.
 | ID | Pertanyaan | Keputusan |
 |---|---|---|
 | Q-20 | Sejak kapan lama menunggu di antrean dihitung? | Sejak percakapan dialihkan. Setelah admin membalas, dihitung dari pesan pelanggan pertama yang belum dibalas. |
-| Q-21 | Bagaimana jika pelanggan mengirim pesan tepat saat admin menandai selesai? | Server menolak dengan `409`, lalu dashboard menampilkan pesan barunya. |
+| Q-21 | Bagaimana jika pelanggan mengirim pesan tepat saat admin menandai selesai? | Server menolak dengan `409`, lalu dashboard menampilkan pesan barunya. Pesan yang datang saat dialog konfirmasi terbuka juga dihitung belum dibaca. |
 | Q-22 | Pesan mana yang dipakai untuk ringkasan? | Paling banyak 7 pesan terakhir dari pelanggan dan AI sejak pengalihan sebelumnya selesai. Balasan admin tidak dikirim ke Gemini. Ringkasan dibuat satu per satu agar pengalihan beruntun tidak melewati batas per menit. |
 | Q-23 | Apakah pola data pribadi di balasan admin juga disamarkan? | Ya, dengan aturan yang sama seperti pesan pelanggan. |
-| Q-24 | Di mana balasan yang belum terkirim disimpan? | Di `sessionStorage` tab itu, sehingga tetap ada setelah sesi habis atau halaman dimuat ulang. Dihapus saat admin keluar. |
+| Q-24 | Di mana balasan yang belum terkirim disimpan? | Di `sessionStorage` tab itu beserta ID pesannya, sehingga tetap ada setelah sesi habis atau halaman dimuat ulang, dan mengirim ulang tidak membuat pesan ganda. Dihapus saat admin keluar. |
 | Q-25 | Bagaimana dashboard mengikuti perubahan? | Event WebSocket hanya menandai bahwa ada yang berubah. Datanya selalu dimuat ulang lewat REST, sehingga event yang terlewat tidak membuat tampilan keliru. |
 
 Yang masih terbuka:

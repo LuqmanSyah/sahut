@@ -71,20 +71,24 @@ test("dua halaman antrean digabung memakai cursor dan more dari halaman terakhir
   };
   const fetch = spyOn(globalThis, "fetch");
   const path = "/api/v1/admin/handoffs?status=open&limit=50";
-  for (const next_cursor of [null, second.id]) {
+  // Percakapan pertama dibalas di antara dua permintaan, jadi muncul lagi di akhir.
+  const answered = { ...item, needs_reply: false, waiting_since: null };
+  for (const next_cursor of [null, "YQ=="]) {
     fetch.mockClear();
     fetch
       .mockResolvedValueOnce(
-        Response.json({ items: [item], next_cursor: item.id }),
+        Response.json({ items: [item], next_cursor: "Yg==" }),
       )
-      .mockResolvedValueOnce(Response.json({ items: [second], next_cursor }));
+      .mockResolvedValueOnce(
+        Response.json({ items: [second, answered], next_cursor }),
+      );
     expect(await api.handoffs("open", 2, signal)).toEqual({
-      items: [item, second],
+      items: [second, answered],
       more: next_cursor !== null,
     });
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
       path,
-      `${path}&cursor=${item.id}`,
+      `${path}&cursor=Yg%3D%3D`,
     ]);
   }
 });

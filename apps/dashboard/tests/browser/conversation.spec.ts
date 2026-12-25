@@ -110,8 +110,11 @@ test("draf bertahan saat dimuat ulang dan respons hilang tidak menggandakan bala
   await expect(summary(page)).toContainText("Ringkasan sedang dibuat.");
   await send(page).click();
   await expect(page.getByRole("alert")).toHaveText(
-    "Balasan belum terkirim. Server tidak bisa dihubungi. Periksa koneksi internet.",
+    "Balasan belum pasti terkirim. Server tidak bisa dihubungi. Periksa koneksi internet. Kirim lagi saja, pelanggan tetap hanya menerimanya sekali.",
   );
+  await expect(reply(page)).toHaveValue(body);
+  await page.reload();
+  await expect(page.getByRole("log").getByText(body)).toHaveCount(1);
   await expect(reply(page)).toHaveValue(body);
   await send(page).click();
   await expect(reply(page)).toHaveValue("");
@@ -162,25 +165,32 @@ test("Batal menjaga percakapan yang belum dibalas dan mengembalikan fokus", asyn
   await expect(resolve(page)).toBeFocused();
 });
 
-test("draf memicu konfirmasi dan penolakan selesai menjaga tulisan", async ({
+test("pesan yang datang saat dialog terbuka membatalkan penyelesaian dan menjaga tulisan", async ({
   page,
 }) => {
-  await openConversation(page, "langsung dengan admin");
+  const id = await openConversation(page, "langsung dengan admin");
   await reply(page).fill("Sebentar ya.");
-  const message =
-    "Ada pesan baru dari pelanggan. Baca dulu sebelum menandai selesai.";
-  await page.route("**/handoffs/*/resolve", (route) =>
-    route.fulfill({
-      status: 409,
-      json: { error: { code: "invalid_state", message } },
-    }),
-  );
   await resolve(page).click();
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("Balasan yang kamu tulis belum dikirim");
+  await mock(page, `message?handoff=${id}`, "Barangnya juga salah warna.");
+  // Riwayat di belakang dialog sudah memuatnya, tetapi admin belum membacanya.
+  await expect(page.getByText("Barangnya juga salah warna.")).toBeVisible();
   await dialog.getByRole("button", { name: "Tandai selesai" }).click();
-  await expect(page.getByRole("alert")).toHaveText(message);
+  await expect(page.getByRole("alert")).toHaveText(
+    "Ada pesan baru dari pelanggan. Baca dulu sebelum menandai selesai.",
+  );
+  await expect(page).toHaveURL(`/percakapan/${id}`);
   await expect(reply(page)).toHaveValue("Sebentar ya.");
+});
+
+test("balasan yang ditolak server disebut belum terkirim", async ({ page }) => {
+  await openConversation(page, "langsung dengan admin");
+  await reply(page).fill("a".repeat(2001));
+  await send(page).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Balasan belum terkirim. Balasan maksimal 2000 karakter.",
+  );
 });
 
 test("ID tidak dikenal dan ID tidak valid menawarkan jalan kembali ke antrean", async ({

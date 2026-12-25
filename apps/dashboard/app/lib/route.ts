@@ -2,6 +2,7 @@ import { data, redirect } from "react-router";
 import { ApiError } from "./api";
 
 const HOME = "/";
+export const MAX_PAGES = 20;
 const seen = new Map<string, unknown>();
 
 /** Alamat tujuan setelah login. Hanya alamat di dashboard ini yang diterima. */
@@ -58,18 +59,29 @@ export async function load<T extends object>(
 /** Jalankan perubahan. Penolakan server dikembalikan sebagai pesan, bukan halaman error. */
 export async function act<T>(request: Request, change: () => Promise<T>) {
   try {
-    return { ok: true as const, result: await change(), problem: null };
+    return {
+      ok: true as const,
+      result: await change(),
+      problem: null,
+      unsure: false,
+    };
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     if (error.status === 401) throw redirect(loginPath(request));
-    return { ok: false as const, result: null, problem: error.message };
+    return {
+      ok: false as const,
+      result: null,
+      problem: error.message,
+      // Tanpa jawaban yang jelas, perubahannya mungkin sudah tersimpan.
+      unsure: error.status === 0 || error.status >= 500,
+    };
   }
 }
 
 /** Jumlah halaman yang dimuat lewat "Muat lagi". */
 export function pageCount(params: URLSearchParams) {
   const wanted = Math.trunc(Number(params.get("halaman")));
-  return wanted > 1 ? Math.min(wanted, 20) : 1;
+  return wanted > 1 ? Math.min(wanted, MAX_PAGES) : 1;
 }
 
 export function forget() {

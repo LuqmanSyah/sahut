@@ -1,8 +1,13 @@
 import { useCallback, useState } from "react";
-import { Link } from "react-router";
 import { DocumentBadge } from "~/components/badges";
 import { DocumentForm } from "~/components/document-form";
-import { Empty, PageError, PageHeader, StaleNotice } from "~/components/page";
+import {
+  Empty,
+  LoadMore,
+  PageError,
+  PageHeader,
+  StaleNotice,
+} from "~/components/page";
 import { Button } from "~/components/ui/button";
 import {
   Dialog,
@@ -100,13 +105,7 @@ export default function Documents({ loaderData }: Route.ComponentProps) {
           <Upload />
         </Empty>
       )}
-      {more && (
-        <Button asChild variant="outline" className="mt-6">
-          <Link to={`/dokumen?halaman=${amount + 1}`} preventScrollReset>
-            Muat lagi
-          </Link>
-        </Button>
-      )}
+      {more && <LoadMore to="/dokumen?" amount={amount} />}
     </>
   );
 }

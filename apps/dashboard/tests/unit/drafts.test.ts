@@ -1,8 +1,9 @@
 import { afterEach, expect, test } from "bun:test";
-import { drafts } from "../../app/lib/drafts";
+import { discardReply, drafts, replyId } from "../../app/lib/drafts";
 
 const original = Object.getOwnPropertyDescriptor(globalThis, "window");
 afterEach(() => {
+  drafts.clear();
   if (original) Object.defineProperty(globalThis, "window", original);
   else Reflect.deleteProperty(globalThis, "window");
 });
@@ -44,21 +45,38 @@ test("clear hanya menghapus tulisan Sahut", () => {
   expect(storage.getItem("tema")).toBe("gelap");
 });
 
-test("akses penyimpanan ditolak atau penyimpanan penuh tidak mengganggu penulisan", () => {
-  install({
-    get sessionStorage() {
-      throw new Error("Diblokir");
-    },
-  });
-  drafts.write("a", "Halo");
-  expect(drafts.read("a")).toBeNull();
-  drafts.clear();
-  const storage = new StorageStub();
-  storage.setItem = () => {
+test("tulisan tetap diingat saat penyimpanan ditolak atau penuh", () => {
+  const full = new StorageStub();
+  full.setItem = () => {
     throw new Error("Penuh");
   };
-  install({ sessionStorage: storage });
-  drafts.write("a", "Halo");
-  expect(drafts.read("a")).toBeNull();
-  drafts.clear();
+  for (const browser of [
+    {
+      get sessionStorage() {
+        throw new Error("Diblokir");
+      },
+    },
+    { sessionStorage: full },
+  ]) {
+    install(browser);
+    drafts.write("a", "Halo");
+    expect(drafts.read("a")).toBe("Halo");
+    drafts.clear();
+    expect(drafts.read("a")).toBeNull();
+  }
+});
+
+test("isi yang sama memakai ID yang sama sampai terkirim, juga setelah dimuat ulang", async () => {
+  install({ sessionStorage: new StorageStub() });
+  const first = replyId("a", "Halo");
+  expect(replyId("a", "Halo")).toBe(first);
+  expect(replyId("b", "Halo")).not.toBe(first);
+  // Modul yang baru dimuat hanya punya isi sessionStorage, seperti halaman baru.
+  const reloaded = `../../app/lib/drafts?${crypto.randomUUID()}`;
+  const page: typeof import("../../app/lib/drafts") = await import(reloaded);
+  expect(page.replyId("a", "Halo")).toBe(first);
+  expect(replyId("a", "Halo, Kak")).not.toBe(first);
+  const last = replyId("a", "Halo");
+  discardReply("a");
+  expect(replyId("a", "Halo")).not.toBe(last);
 });
