@@ -326,6 +326,16 @@ def test_failed_attempts_count_tokens(settings: Settings, index: Mock) -> None:
     assert decision.input_tokens == 18 and decision.output_tokens == 6
 
 
+@pytest.mark.parametrize("nul", ["\x00", "\\u0000"])
+def test_nul_is_removed_from_output(settings: Settings, nul: str) -> None:
+    raw = VALID.model_dump_json().replace("7 hari", f"7{nul} hari")
+    response = SimpleNamespace(status="completed", output_text=raw, usage=None)
+    with patch("sahut.llm.genai.Client") as sdk:
+        sdk.return_value.aio.interactions.create = AsyncMock(return_value=response)
+        reply = asyncio.run(GeminiClient(settings, ANSWER).generate("tes"))
+    assert reply.output == VALID and reply.raw == VALID.model_dump_json()
+
+
 def test_usage_without_total(settings: Settings) -> None:
     usage = Usage(total_input_tokens=6, total_output_tokens=2, total_thought_tokens=3)
     response = SimpleNamespace(
