@@ -64,6 +64,10 @@ export async function clientAction({
 }
 
 function Summary({ handoff }: { handoff: Handoff }) {
+  // Sapaan tidak punya sumber, jadi tidak termasuk jawaban.
+  const answers = handoff.messages.filter(
+    ({ sender, sources }) => sender === "ai" && sources.length > 0,
+  );
   return (
     <section
       aria-labelledby="ringkasan"
@@ -93,6 +97,21 @@ function Summary({ handoff }: { handoff: Handoff }) {
           <blockquote className="max-w-prose border-l-3 border-night pl-4 whitespace-pre-wrap">
             {handoff.customer_message}
           </blockquote>
+        </>
+      )}
+      {answers.length > 0 && (
+        <>
+          <h3 className="mt-5 mb-1 font-semibold">Yang sudah dijawab AI</h3>
+          <ul className="grid max-w-prose gap-2">
+            {answers.map(({ id, body, sources }) => (
+              <li key={id}>
+                <p className="whitespace-pre-wrap">{body}</p>
+                <p className="text-sm text-muted-foreground">
+                  Sumber: {sources.join("; ")}
+                </p>
+              </li>
+            ))}
+          </ul>
         </>
       )}
     </section>

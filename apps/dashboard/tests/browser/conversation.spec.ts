@@ -26,6 +26,12 @@ test("ringkasan mendahului riwayat berlabel dan pesan HTML tetap teks", async ({
   const log = page.getByRole("log");
   await expect(summary(page)).toContainText("Dibuat AI");
   await expect(summary(page)).toContainText("jahitan sobek");
+  await expect(
+    summary(page).getByRole("heading", { name: "Yang sudah dijawab AI" }),
+  ).toBeVisible();
+  const previous = summary(page).getByRole("listitem");
+  await expect(previous).toContainText("Harga Kemeja Linen Sore Rp189.000.");
+  await expect(previous).toContainText("Sumber: Katalog, Kemeja Linen Sore");
   await expect(summary(page).or(log)).toHaveText([
     /Ringkasan/,
     /Kemeja Linen Sore/,
@@ -43,6 +49,7 @@ test("ringkasan mendahului riwayat berlabel dan pesan HTML tetap teks", async ({
 
   await page.getByRole("link", { name: "Kembali ke antrean" }).click();
   await openConversation(page, "LS-72");
+  await expect(summary(page)).not.toContainText("Yang sudah dijawab AI");
   await expect(log.getByText("Admin", { exact: true })).toBeVisible();
   const dates = log.getByRole("listitem").filter({
     hasText: /^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu),? \d+ /,
