@@ -10,12 +10,20 @@ from argon2.exceptions import VerificationError
 from fastapi import APIRouter, Depends, Form, Query, Response, UploadFile
 from sqlalchemy import Select, delete, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
+from ..answers import InvalidState
 from ..database import Admin, AdminSession, Document, DocumentVersion
 from ..documents import MAX_BYTES, DocumentTooLarge, parse_content
-from ..knowledge import add_document, pending_versions, process_version
+from ..knowledge import (
+    add_document,
+    add_version,
+    pending_versions,
+    process_version,
+    stop_using,
+)
 from ..limits import Limit
-from ..models import DocumentType
+from ..models import Chunk, DocumentType
 from .deps import (
     SESSION_COOKIE,
     ClientIp,
@@ -115,22 +123,31 @@ async def me(current: CurrentSession) -> AdminOut:
     return AdminOut(id=current[1].id, email=current[1].email)
 
 
-def _documents() -> Select[Document, DocumentVersion]:
-    """Dokumen beserta versi terakhirnya."""
+def _documents() -> Select[Document, DocumentVersion, int | None]:
+    """Dokumen, versi terakhirnya, dan nomor versi yang terakhir aktif."""
+    version = aliased(DocumentVersion)
     latest = (
-        select(func.max(DocumentVersion.version_no))
-        .where(DocumentVersion.document_id == Document.id)
+        select(func.max(version.version_no))
+        .where(version.document_id == Document.id)
         .correlate(Document)
         .scalar_subquery()
     )
-    return select(Document, DocumentVersion).join(
+    active = (
+        select(version.version_no)
+        .where(version.document_id == Document.id, version.status == "active")
+        .correlate(Document)
+        .scalar_subquery()
+    )
+    return select(Document, DocumentVersion, active).join(
         DocumentVersion,
         (DocumentVersion.document_id == Document.id)
         & (DocumentVersion.version_no == latest),
     )
 
 
-def _document_out(document: Document, version: DocumentVersion) -> DocumentOut:
+def _document_out(
+    document: Document, version: DocumentVersion, active: int | None = None
+) -> DocumentOut:
     return DocumentOut.model_validate(
         {
             "id": document.id,
@@ -141,6 +158,7 @@ def _document_out(document: Document, version: DocumentVersion) -> DocumentOut:
             "version_no": version.version_no,
             "status": version.status,
             "error_message": version.error_message,
+            "active_version_no": active if document.is_active else None,
             "created_at": version.created_at,
         }
     )
@@ -166,7 +184,7 @@ async def list_documents(
                 )
             )
         ).all()
-    items = [_document_out(document, version) for document, version in rows[:limit]]
+    items = [_document_out(*row) for row in rows[:limit]]
     following = None
     if len(rows) > limit:
         last = rows[limit - 1][0]
@@ -174,13 +192,13 @@ async def list_documents(
     return DocumentList(items=items, next_cursor=following)
 
 
-@documents.post("", status_code=202, summary="Unggah dokumen toko")
-async def upload_document(
-    file: UploadFile,
-    type: Annotated[DocumentType, Form()],
-    is_fictional: Annotated[bool, Form(description="Pernyataan bahwa isinya fiktif")],
-    services: ServicesDep,
-) -> DocumentOut:
+Fictional = Annotated[bool, Form(description="Pernyataan bahwa isinya fiktif")]
+
+
+async def _read_file(
+    services: Services, file: UploadFile, kind: DocumentType, is_fictional: bool
+) -> tuple[str, bytes, list[Chunk]]:
+    """Periksa file sebelum disimpan, agar kesalahannya langsung terlihat."""
     if not is_fictional:
         raise ApiError(
             422, "validation_error", "Nyatakan dulu bahwa isi dokumen ini fiktif."
@@ -192,7 +210,7 @@ async def upload_document(
             parse_content,
             name,
             raw,
-            type,
+            kind,
             services.encoder.count,
             services.settings.chunk_max_tokens,
         )
@@ -200,6 +218,17 @@ async def upload_document(
         raise ApiError(413, "file_too_large", str(exc)) from exc
     except ValueError as exc:
         raise ApiError(422, "invalid_document", str(exc)) from exc
+    return name, raw, chunks
+
+
+@documents.post("", status_code=202, summary="Unggah dokumen toko")
+async def upload_document(
+    file: UploadFile,
+    type: Annotated[DocumentType, Form()],
+    is_fictional: Fictional,
+    services: ServicesDep,
+) -> DocumentOut:
+    name, raw, chunks = await _read_file(services, file, type, is_fictional)
     async with (
         AsyncSession(services.engine, expire_on_commit=False) as session,
         session.begin(),
@@ -208,6 +237,62 @@ async def upload_document(
         document = await session.get_one(Document, version.document_id)
     services.spawn(process_document(services, version.id))
     return _document_out(document, version)
+
+
+async def _lock_document(session: AsyncSession, document_id: UUID) -> Document:
+    """Kunci dokumen yang tidak sedang diproses."""
+    document = await session.get(Document, document_id, with_for_update=True)
+    if document is None:
+        raise ApiError(404, "not_found", "Dokumen tidak ditemukan.")
+    if await session.scalar(
+        select(DocumentVersion.id).where(
+            DocumentVersion.document_id == document_id,
+            DocumentVersion.status == "processing",
+        )
+    ):
+        raise InvalidState("Dokumen ini masih diproses. Tunggu sampai selesai.")
+    return document
+
+
+async def _read_document(session: AsyncSession, document_id: UUID) -> DocumentOut:
+    row = (
+        await session.execute(_documents().where(Document.id == document_id))
+    ).one_or_none()
+    if row is None:
+        raise ApiError(404, "not_found", "Dokumen tidak ditemukan.")
+    return _document_out(*row)
+
+
+@documents.post(
+    "/{document_id}/versions", status_code=202, summary="Unggah versi pengganti"
+)
+async def upload_version(
+    document_id: UUID,
+    file: UploadFile,
+    is_fictional: Fictional,
+    services: ServicesDep,
+) -> DocumentOut:
+    async with AsyncSession(services.engine) as session:
+        # Jenisnya mengikuti dokumen lama, karena menentukan cara file dibaca.
+        kind = (await _read_document(session, document_id)).type
+    name, raw, _ = await _read_file(services, file, kind, is_fictional)
+    async with AsyncSession(services.engine) as session, session.begin():
+        await _lock_document(session, document_id)
+        version_id = (await add_version(session, document_id, name, raw)).id
+        result = await _read_document(session, document_id)
+    services.spawn(process_document(services, version_id))
+    return result
+
+
+@documents.post("/{document_id}/deactivate", summary="Berhenti memakai dokumen")
+async def deactivate_document(document_id: UUID, services: ServicesDep) -> DocumentOut:
+    async with AsyncSession(services.engine) as session, session.begin():
+        document = await _lock_document(session, document_id)
+        if not document.is_active:
+            raise InvalidState("Dokumen ini sudah tidak dipakai AI.")
+        document.is_active = False
+        await stop_using(session, document_id)
+        return await _read_document(session, document_id)
 
 
 async def process_document(services: Services, version_id: UUID) -> None:
@@ -228,7 +313,7 @@ async def process_document(services: Services, version_id: UUID) -> None:
         services.hub.to_admins(
             {
                 "type": "document.status_changed",
-                "data": _document_out(row[0], row[1]).model_dump(mode="json"),
+                "data": _document_out(*row).model_dump(mode="json"),
             }
         )
     except Exception as exc:

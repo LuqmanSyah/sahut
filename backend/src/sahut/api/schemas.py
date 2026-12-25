@@ -82,6 +82,8 @@ class DocumentOut(BaseModel):
     version_no: int
     status: Literal["processing", "active", "replaced", "failed"]
     error_message: str | None
+    # Versi yang sedang dipakai AI. Bisa lebih lama dari versi terakhir di atas.
+    active_version_no: int | None
     created_at: UtcDatetime
 
 
