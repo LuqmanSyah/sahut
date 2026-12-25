@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useFetcher } from "react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useFetcher, useFetchers } from "react-router";
 import { DocumentBadge } from "~/components/badges";
 import { DocumentForm } from "~/components/document-form";
 import {
@@ -42,6 +42,9 @@ export function clientLoader({ request }: Route.ClientLoaderArgs) {
   }));
 }
 
+const versionTitle = ({ title, version_no }: StoreDocument) =>
+  `${version_no > 1 ? `Versi ${version_no} ` : ""}${title}`;
+
 export async function clientAction({ request }: Route.ClientActionArgs) {
   const form = await request.formData();
   const id = form.get("id");
@@ -56,10 +59,7 @@ export async function clientAction({ request }: Route.ClientActionArgs) {
   const outcome = await act(request, () =>
     api.upload(form, typeof id === "string" ? id : undefined),
   );
-  if (outcome.ok) {
-    const { title, version_no: version } = outcome.result;
-    notify(`${version > 1 ? `Versi ${version} ` : ""}${title} sudah diunggah.`);
-  }
+  if (outcome.ok) notify(`${versionTitle(outcome.result)} sudah diunggah.`);
   return outcome;
 }
 
@@ -68,8 +68,15 @@ function Upload({ item }: { item?: StoreDocument }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   const busy = item?.status === "processing";
+  const uploading = useFetchers().some(({ state }) => state !== "idle");
   return (
-    <Dialog open={open} onOpenChange={(next) => setOpen(next && !busy)}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        // Jika ditutup sebelum dijawab server, alasan penolakannya tidak terlihat.
+        if (!uploading) setOpen(next && !busy);
+      }}
+    >
       <DialogTrigger asChild>
         {item ? (
           <Button
@@ -182,8 +189,25 @@ function Row({ item }: { item: StoreDocument }) {
   );
 }
 
+/** Kabarkan hasil pemrosesan, karena baru muncul jauh setelah unggahannya diterima. */
+function useResults(items: StoreDocument[]) {
+  const before = useRef(items);
+  useEffect(() => {
+    for (const item of items) {
+      const last = before.current.find(({ id }) => id === item.id);
+      if (last?.status !== "processing" || item.status === "processing")
+        continue;
+      const result =
+        item.status === "failed" ? "gagal diproses" : "sudah dipakai AI";
+      notify(`${versionTitle(item)} ${result}.`);
+    }
+    before.current = items;
+  }, [items]);
+}
+
 export default function Documents({ loaderData }: Route.ComponentProps) {
   const { items, more, amount, problem } = loaderData;
+  useResults(items);
   return (
     <>
       <div className="flex flex-wrap items-start justify-between gap-x-6">

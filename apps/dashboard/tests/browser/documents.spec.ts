@@ -58,7 +58,12 @@ test("unggahan mengikuti jenis, mewajibkan data fiktif dan menjelaskan file yang
   await expect(check).toBeFocused();
   expect(uploads).toBe(0);
   await check.check();
+  const release = await hold(page, "**/admin/documents");
   await submit.click();
+  await expect(dialog.getByRole("progressbar")).toBeVisible();
+  // Jika dialognya tertutup, alasan penolakannya tidak akan terbaca.
+  await page.keyboard.press("Escape");
+  await release();
   await expect(dialog.getByRole("alert")).toHaveText(
     "Baris 3: nilai wajib harga kosong.",
   );
@@ -146,6 +151,11 @@ test("AI memakai versi lama sampai penggantinya berhasil diproses", async ({
     await expect(replace).toBeEnabled();
     await expect(deactivate).toBeEnabled();
     await expect(row.getByText("Aktif", { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole("status").filter({
+        hasText: `Versi ${version} FAQ Lemari Senja ${version === 2 ? "sudah dipakai AI" : "gagal diproses"}.`,
+      }),
+    ).toBeVisible();
     if (version === 2) {
       await expect(row).not.toContainText("AI masih memakai");
       await expect(row).not.toContainText("Pemrosesan gagal");
