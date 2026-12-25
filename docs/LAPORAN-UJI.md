@@ -9,7 +9,7 @@ Diuji pada 25 Desember 2026 di komputer lokal. Semua nama, pesan, dan dokumen di
 Semua kebutuhan Must, Should, dan Could di [PRD](PRD.md) sudah dikerjakan dan test-nya lulus. Dua hal belum selesai:
 
 - **Belum di-deploy.** Server dan domainnya belum ditentukan (Q-08), jadi performa dan HTTPS baru diuji di komputer lokal.
-- **Penilaian manusia.** M-01, M-03, dan M-04 baru lolos cek otomatis. Kebenaran jawabannya diputuskan manusia (PRD 10.4).
+- **Belum dinilai manusia.** M-01 dan M-04 baru lolos cek otomatis, sedangkan M-03 hanya bisa dinilai manusia (PRD 10.4).
 
 | Pemeriksaan | Hasil |
 |---|---|
@@ -275,7 +275,7 @@ Test yang selalu lulus tidak membuktikan apa-apa. Karena itu, bug sengaja ditana
 ### Ditemukan dan diperbaiki saat pengujian ini
 
 1. **Jawaban admin sulit ditemukan.** Setelah admin memperjelas teks pertanyaannya, pertanyaan serupa dari pelanggan lain tetap dialihkan. Potongannya ada di urutan 8, padahal hanya 6 yang dibaca LLM. Penyebabnya, judul "Jawaban admin" dan isi jawaban ikut di-embed. Sekarang hanya pertanyaannya, dan kedelapan pertanyaan ulang di set pengembangan masuk 4 besar. Evaluasi lama melewatkannya karena selalu memakai pertanyaan asli pelanggan, jadi set pengembangan juga diperbaiki.
-2. **Pesan tampil dua kali di widget.** Jika sinyal putus tepat setelah pesan tersimpan, pesan yang sama tampil sebagai terkirim dan sebagai "Gagal terkirim". Sekarang tanda gagalnya hilang begitu pesannya datang dari server.
+2. **Pesan tampil dua kali di widget.** Jika sinyal putus tepat setelah pesan tersimpan, pesan yang sama tampil sebagai terkirim dan sebagai "Gagal terkirim". Sekarang tanda gagalnya hilang begitu pesannya datang dari server, kecuali pesan yang data pribadinya disamarkan (Q-36).
 3. **Percakapan kedaluwarsa dikirim lagi ke Gemini.** Jika server mati lebih dari 30 hari, pesan yang belum terjawab dilanjutkan dulu sebelum percakapannya dihapus. Sekarang penghapusannya selesai lebih dulu.
 
 Set uji akhir dijalankan sebelum perbaikan pertama. Sesuai PRD, set itu baru dijalankan lagi setelah deploy.
