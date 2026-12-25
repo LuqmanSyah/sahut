@@ -2,7 +2,7 @@
 
 ## API
 
-Dari akar repo, `docker compose up -d --build --wait` menyalakan PostgreSQL dan API. Migrasi database berjalan otomatis saat API menyala. Untuk pengembangan, nyalakan database saja lalu jalankan API dari `backend/`:
+Dari akar repo, `docker compose up -d --build --wait` menyalakan PostgreSQL, API, dan Caddy yang menyajikan dashboard dan toko demo. Migrasi database berjalan otomatis saat API menyala, dan toko yang belum punya dokumen diisi tiga dokumen contoh dari `data/documents/`. Untuk pengembangan, nyalakan database saja lalu jalankan API dari `backend/`:
 
 ```sh
 docker compose up -d --wait db
@@ -16,13 +16,13 @@ Jalankan satu proses saja, karena rate limit dan koneksi WebSocket disimpan di m
 Buka <http://localhost:8000/docs> dengan alamat `localhost`, bukan `127.0.0.1`, agar cocok dengan `ADMIN_ORIGINS` dan `WIDGET_ORIGINS`.
 
 1. `POST /admin/login` dengan akun admin. Cookie sesi tersimpan di browser.
-2. `POST /admin/documents` untuk ketiga berkas di `data/documents/`. Pilih `type` yang sesuai dan isi `is_fictional` dengan `true`.
-3. `GET /admin/documents` sampai semua dokumen berstatus `active`.
+2. `GET /admin/documents` sampai ketiga dokumen contoh berstatus `active`.
+3. `POST /admin/documents` untuk menambah dokumen lain. Pilih `type` yang sesuai dan isi `is_fictional` dengan `true`.
 4. `POST /widget/conversations` dengan pertanyaan, lalu salin `token` dari balasannya.
 5. Klik **Authorize**, tempel token, lalu lihat jawabannya di `GET /widget/conversation`.
 6. `POST /widget/conversation/messages` dengan "Paket saya sampai mana ya?". Percakapan dialihkan dan statusnya menjadi `waiting_admin`.
 
-Untuk mencoba jawaban admin (Tahap 5):
+Untuk mencoba jawaban admin:
 
 1. Tanyakan sesuatu yang tidak ada di dokumen, misalnya "Ada toko fisiknya nggak?". Percakapan dialihkan, dan pertanyaannya muncul di `GET /admin/failed-questions`.
 2. `PUT /admin/failed-questions/{id}/draft` dengan pertanyaan dan jawabannya. AI belum memakainya.
@@ -34,9 +34,13 @@ Halaman `/docs` tidak bisa menampilkan WebSocket. Event `/ws/widget` dan `/ws/ad
 
 Isi `LLM_DAILY_QUOTA` dengan kuota permintaan per hari (RPD) model di AI Studio. Hitungannya disimpan di tabel `llm_usage_daily`, sehingga tidak hilang saat server dinyalakan ulang. Hitungan direset pada tengah malam waktu Pasifik.
 
+### Penghapusan otomatis
+
+Percakapan dihapus 30 hari setelah pesan terakhirnya, beserta pertanyaan gagal dijawab yang belum disetujui. Jawaban yang sudah disetujui dan teks pertanyaannya tetap disimpan. Pemeriksaannya berjalan saat server menyala lalu setiap jam. Umurnya diatur dengan `RETENTION_DAYS`, dan log hanya mencatat jumlah yang dihapus.
+
 ### Pemakaian memori
 
-Diukur pada 23 Desember 2026 di komputer lokal lewat Docker Compose, dengan LLM tiruan yang menunggu 1 detik. Angka di VPS diukur lagi pada Tahap 6.
+Diukur pada 23 Desember 2026 di komputer lokal lewat Docker Compose, dengan LLM tiruan yang menunggu 1 detik. Belum diukur di VPS.
 
 | Keadaan | API dan model embedding | PostgreSQL |
 |---|---|---|
@@ -47,7 +51,23 @@ Diukur pada 23 Desember 2026 di komputer lokal lewat Docker Compose, dengan LLM 
 
 Angka API adalah RSS proses, sedangkan angka PostgreSQL adalah seluruh memori container termasuk cache berkas. Model embedding berada di dalam proses API. Memuatnya saja menaikkan RSS dari 78 menjadi 877 MiB, hampir dua kali ukuran berkasnya. *Memory arena* ONNX Runtime dimatikan karena menahan memori setelah dokumen besar diproses: tanpa itu, RSS menetap di 1.448 MiB. Hasil embedding tidak berubah, tetapi embedding dokumen sekitar 17% lebih lambat.
 
-Dengan sistem operasi dan Caddy, server 2 GB cukup tetapi sisanya sedikit. Server 4 GB lebih aman.
+Caddy memakai 22 MiB saat diam dan 60 MiB setelah pengukuran di bawah. Dengan sistem operasi, server 2 GB cukup tetapi sisanya sedikit. Server 4 GB lebih aman.
+
+### Mengukur performa
+
+`scripts/measure.py` mengukur waktu balasan AI (NF-01) serta waktu sampainya balasan admin ke widget (NF-04, NF-06) pada server yang sedang berjalan. Semua pesannya datang dari satu IP, jadi naikkan dulu `IP_CONVERSATIONS_PER_HOUR`, `IP_MESSAGES_PER_MINUTE`, dan `IP_MESSAGES_PER_DAY` di `.env`, lalu kembalikan setelah selesai. Contoh ini memakai sekitar 40 panggilan Gemini. Jarak antar pertanyaannya 5 detik, atau 12 per menit. Tambahkan `--pause 12` jika batas modelnya 5 per menit.
+
+```sh
+uv run python scripts/measure.py --url http://localhost:8080 --store http://localhost:8081 --email raka@contoh.id --answers 20 --conversations 20
+```
+
+`calibrate` ikut mencetak waktu embedding dan pencarian (NF-02), tanpa Gemini. Untuk mengukurnya di dalam container, jalankan dari akar repo:
+
+```sh
+docker compose run --rm -v "$PWD/backend/evals:/app/backend/evals" api sahut calibrate
+```
+
+Dengan cara yang sama, `sahut eval` bisa dijalankan pada versi yang di-deploy. Hasil pengukuran ada di [laporan uji](../docs/LAPORAN-UJI.md#performa).
 
 ## CLI
 
@@ -88,5 +108,5 @@ Test memakai PostgreSQL dari Docker Compose. Tiap proses pytest membuat database
 uv run pytest -q
 uv run ruff check .
 uv run ruff format --check .
-uv run mypy src tests
+uv run mypy src tests scripts
 ```
