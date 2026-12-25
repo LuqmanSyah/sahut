@@ -173,7 +173,7 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
           className="pointer-events-none fixed inset-x-4 bottom-5 flex justify-center md:left-60"
         >
           {notice && (
-            <p className="animate-in rounded-lg bg-sage px-5 py-3 font-medium text-white fade-in slide-in-from-bottom-2">
+            <p className="animate-in rounded-lg bg-night px-5 py-3 font-medium text-white fade-in slide-in-from-bottom-2">
               {notice}
             </p>
           )}
