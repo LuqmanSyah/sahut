@@ -37,6 +37,7 @@ from .deps import (
 from .errors import ApiError, log_exception, unauthorized
 from .handoffs import router as handoffs
 from .paging import BY_TIME, decode_cursor, encode_cursor
+from .questions import router as questions
 from .schemas import AdminOut, DocumentList, DocumentOut, LoginIn
 
 router = APIRouter(
@@ -327,3 +328,4 @@ async def resume_documents(services: Services) -> None:
 
 router.include_router(documents)
 router.include_router(handoffs)
+router.include_router(questions)

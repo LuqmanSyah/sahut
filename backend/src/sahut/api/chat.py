@@ -9,10 +9,17 @@ from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from ..config import Settings
-from ..database import AiDecision, Conversation, Handoff, Message, MessageSource
+from ..database import (
+    AiDecision,
+    Conversation,
+    FailedQuestion,
+    Handoff,
+    Message,
+    MessageSource,
+)
 from ..hours import business_hours, handoff_notice
 from ..limits import Limit
-from ..models import ChatMessage, Decision
+from ..models import ChatMessage, Decision, Reason
 from ..privacy import mask_personal_data
 from .deps import Services, hash_token
 from .errors import ApiError, log_exception, unauthorized
@@ -22,6 +29,11 @@ from .summaries import start_summary
 
 logger = logging.getLogger("sahut")
 RESEND_WINDOW = timedelta(minutes=10)
+# Alasan yang berarti dokumennya kurang lengkap (FR-17). Komplain, pesanan, permintaan
+# bicara dengan admin, dan gangguan AI tidak bisa diperbaiki dengan menulis jawaban.
+UNANSWERED: frozenset[Reason] = frozenset(
+    {"not_found", "conflicting_sources", "unverified_answer"}
+)
 
 
 def clean_body(settings: Settings, body: str) -> str:
@@ -239,9 +251,12 @@ async def _reply(
     services.hub.to_widget(conversation_id, typing | {"data": {"is_typing": True}})
     reply: MessageOut | None = None
     handoff: Handoff | None = None
+    question: FailedQuestion | None = None
     try:
         decision = await _decide(services, message_id, received)
-        reply, handoff = await _save(services, conversation_id, message_id, decision)
+        reply, handoff, question = await _save(
+            services, conversation_id, message_id, decision
+        )
         logger.info(
             "keputusan message=%s outcome=%s reason=%s rule=%s llm_error=%s ms=%d",
             message_id,
@@ -276,6 +291,18 @@ async def _reply(
         )
         # Pengalihan tidak menunggu ringkasan. Hasilnya menyusul lewat event.
         start_summary(services, handoff.id)
+        if question:
+            services.hub.to_admins(
+                {
+                    "type": "failed_question.created",
+                    "conversation_id": str(conversation_id),
+                    "data": {
+                        "failed_question_id": str(question.id),
+                        "handoff_id": str(handoff.id),
+                        "reason": handoff.reason,
+                    },
+                }
+            )
 
 
 async def _decide(services: Services, message_id: UUID, received: float) -> Decision:
@@ -326,7 +353,7 @@ async def _load(
 
 async def _save(
     services: Services, conversation_id: UUID, message_id: UUID, decision: Decision
-) -> tuple[MessageOut | None, Handoff | None]:
+) -> tuple[MessageOut | None, Handoff | None, FailedQuestion | None]:
     async with (
         AsyncSession(services.engine, expire_on_commit=False) as session,
         session.begin(),
@@ -337,7 +364,7 @@ async def _save(
         if conversation is None or await session.scalar(
             select(AiDecision.id).where(AiDecision.message_id == message_id)
         ):
-            return None, None
+            return None, None, None
         session.add(
             AiDecision(
                 message_id=message_id,
@@ -370,7 +397,7 @@ async def _save(
         )
         session.add(message)
         conversation.last_message_at = datetime.now(UTC)
-        handoff = None
+        handoff = question = None
         if handed_off:
             conversation.status = "waiting_admin"
             handoff = Handoff(
@@ -381,6 +408,12 @@ async def _save(
             )
             session.add(handoff)
         await session.flush()
+        if handoff and reason in UNANSWERED:
+            asked = await session.get_one(Message, message_id)
+            question = FailedQuestion(
+                handoff_id=handoff.id, question=asked.body, status="new"
+            )
+            session.add(question)
         session.add_all(
             MessageSource(
                 message_id=message.id,
@@ -391,7 +424,7 @@ async def _save(
             )
             for position, chunk in enumerate(decision.cited, 1)
         )
-    return message_out(message, decision.sources), handoff
+    return message_out(message, decision.sources), handoff, question
 
 
 async def read_messages(
