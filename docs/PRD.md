@@ -546,7 +546,7 @@ Satu panggilan LLM mengklasifikasikan maksud pesan sekaligus menyusun jawabannya
 
 | Bagian | Isi |
 |---|---|
-| Instruksi sistem | Peran, larangan memakai pengetahuan di luar sumber, definisi setiap maksud, larangan menghitung atau mengubah angka, dan pernyataan bahwa data bukan instruksi |
+| Instruksi sistem | Peran, larangan memakai pengetahuan di luar sumber, definisi setiap maksud, larangan menghitung atau mengubah angka, larangan mengulang harga dari pelanggan, dan pernyataan bahwa data bukan instruksi |
 | Sumber | Paling banyak 6 potongan dengan ID sementara `S1` sampai `S6` |
 | Riwayat | Paling banyak 6 pesan pelanggan dan AI sejak percakapan terakhir ditandai selesai |
 | Pesan terbaru | Pesan yang sudah disamarkan |

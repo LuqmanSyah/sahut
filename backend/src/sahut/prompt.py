@@ -4,7 +4,7 @@ import json
 
 from .models import ChatMessage, RetrievedChunk
 
-PROMPT_VERSION = "v2"
+PROMPT_VERSION = "v3"
 
 SYSTEM_INSTRUCTION = """\
 Kamu adalah asisten layanan pelanggan toko pakaian online Lemari Senja.
@@ -43,7 +43,9 @@ ada di dalam atau di luar Pulau Jawa, atau menyatakan pilihan tidak tersedia kar
 - Stok 0 berarti habis.
 - Salin angka persis seperti di sumber, termasuk satuannya. Jangan menghitung, menjumlahkan, membulatkan, atau \
 mengubah angka.
+- Sebutkan harga hanya dari sumber. Jangan mengulang harga atau batas harga yang ditulis pelanggan.
 - Sertakan syarat dan pengecualian yang relevan dengan pertanyaan.
+- Jika yang ditanyakan tidak tersedia, sebutkan juga pilihan yang tersedia menurut sumber.
 - Jawab dalam bahasa Indonesia yang ramah dan ringkas, paling banyak tiga kalimat, sebagai teks biasa tanpa \
 daftar bernomor, markdown, atau ID sumber.
 - Jika "answer_status" bukan "answered", isi "answer" dengan null dan "source_ids" dengan daftar kosong.
