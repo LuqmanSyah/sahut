@@ -1309,11 +1309,11 @@ Bagian deploy menunggu keputusan Q-08. Sebelum itu, README, data demo, dan demo 
 
 **Selesai jika:**
 
-- [ ] Layanan berjalan dengan HTTPS dan pulih sendiri setelah VPS dinyalakan ulang.
-- [ ] Target performa di bagian 3.1 sudah diukur di VPS dan hasilnya dicatat.
-- [ ] Rate limit terbukti memakai IP asli pengunjung, bukan IP Caddy.
-- [ ] Set uji akhir dijalankan sekali lagi di versi yang di-deploy.
-- [ ] README menjelaskan masalah, arsitektur, cara menjalankan, hasil evaluasi, dan keterbatasannya.
+- [ ] Layanan berjalan dengan HTTPS dan pulih sendiri setelah VPS dinyalakan ulang. Di komputer lokal, HTTPS berjalan dengan sertifikat lokal dan tiap container pulih setelah prosesnya dimatikan ([laporan uji](LAPORAN-UJI.md#deploy)). VPS menunggu Q-08.
+- [ ] Target performa di bagian 3.1 sudah diukur di VPS dan hasilnya dicatat. Semua target terpenuhi di komputer lokal ([laporan uji](LAPORAN-UJI.md#performa)). VPS menunggu Q-08.
+- [x] Rate limit terbukti memakai IP asli pengunjung, bukan IP Caddy.
+- [ ] Set uji akhir dijalankan sekali lagi di versi yang di-deploy. Menunggu Q-08.
+- [x] README menjelaskan masalah, arsitektur, cara menjalankan, hasil evaluasi, dan keterbatasannya.
 - [ ] Orang lain bisa menjalankan proyek hanya dengan mengikuti README.
 
 ## 12. Risiko dan pertanyaan terbuka
@@ -1402,6 +1402,10 @@ Rincian berikut diputuskan saat Tahap 6, pada 25 Desember 2026.
 | ID | Pertanyaan | Keputusan |
 |---|---|---|
 | Q-31 | Teks apa dari jawaban admin yang di-embed? | Pertanyaannya saja. Judul "Jawaban admin" dan isi jawabannya membuat vektornya menjauh dari pertanyaan pelanggan, sehingga jawabannya sering tidak masuk 6 besar. |
+| Q-32 | Kapan percakapan yang lewat 30 hari dihapus? | Saat server menyala, lalu setiap jam. Penghapusan pertama selesai sebelum pesan dan ringkasan yang tertunda dilanjutkan, supaya isi percakapan lama tidak dikirim lagi ke Gemini. Pertanyaan yang sudah disetujui tetap ada bersama jawabannya, tetapi tautan ke percakapannya hilang. |
+| Q-33 | Dari mana data demo berasal? | Toko yang belum punya dokumen diisi tiga dokumen contoh saat server menyala. `DEMO_DOCUMENTS=false` mematikannya. |
+| Q-34 | Bagaimana API tahu IP asli pengunjung? | Dari `X-Forwarded-For` yang ditulis Caddy. Caddy membuang isian pengunjung, dan di server hanya Caddy yang bisa menghubungi API. |
+| Q-35 | Di mana halaman toko demo disajikan? | Di domain terpisah dari Sahut, supaya widget dimuat lintas domain seperti di toko sungguhan. |
 | Q-36 | Bagaimana jika pesan pelanggan tersimpan, tetapi balasan servernya hilang di jalan? | Widget menandainya gagal, lalu membuang tanda itu saat pesannya datang dari server. Pencocokannya memakai isi pesan, karena `client_message_id` sengaja tidak dikirim balik: nilai itu bisa dipakai meminta token baru (Q-09). Pesan yang datanya disamarkan tidak cocok, jadi tandanya bertahan sampai dikirim ulang. |
 
 Yang masih terbuka:

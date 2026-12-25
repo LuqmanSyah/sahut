@@ -31,7 +31,7 @@ Jalankan perintah dari `apps/widget` setelah `bun install`.
 | `lama`     | Balasan datang setelah 4 detik                   |
 | `diam`     | AI berhenti tanpa balasan                        |
 
-**Dengan backend asli.** Nyalakan API dan isi dokumennya sesuai [README backend](../../backend/README.md). Pastikan `WIDGET_ORIGINS` memuat `http://localhost:5173`, jalankan `bun run dev`, lalu buka <http://localhost:5173>.
+**Dengan backend asli.** `docker compose up -d --build --wait` dari akar repo menyajikan toko demo di <http://localhost:8081>. Untuk pengembangan, nyalakan API sesuai [README backend](../../backend/README.md), pastikan `WIDGET_ORIGINS` memuat `http://localhost:5173`, jalankan `bun run dev`, lalu buka <http://localhost:5173>.
 
 ## Pemeriksaan
 
@@ -49,7 +49,7 @@ Diuji pada 25 Desember 2026, kecuali Orca pada 23 Desember 2026:
 
 | Pemeriksaan                | Hasil                                                   |
 | -------------------------- | ------------------------------------------------------- |
-| Ukuran script setelah gzip | 74,9 KB                                                 |
+| Ukuran script setelah gzip | 75,0 KB                                                 |
 | Chrome, API tiruan         | 19 dari 19 lulus                                        |
 | Firefox, API tiruan        | 19 dari 19 lulus                                        |
 | axe WCAG 2.2 AA            | Tidak ada pelanggaran di state yang diuji               |
