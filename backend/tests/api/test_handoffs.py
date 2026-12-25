@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sahut.api import handoffs
 from sahut.api.chat import read_messages
 from sahut.api.schemas import MessageOut
+from sahut.api.summaries import start_summary
 from sahut.llm import LlmError
 
 from .conftest import (
@@ -453,7 +454,7 @@ def test_summary_refresh_groups_messages_after_a_pause(
     make_client: MakeClient, db: Store, summarizer: FakeSummarizer
 ) -> None:
     add_admin(db)
-    with make_client(summary_refresh_seconds=0.3) as admin:
+    with make_client(summary_refresh_seconds=0.6) as admin:
         login(admin)
         token, uid = handoff(admin)
         previous = summary_result(admin, uid)["summary"]
@@ -475,8 +476,21 @@ def test_summary_refresh_groups_messages_after_a_pause(
             HUMAN,
             *messages,
         ]
-        time.sleep(0.4)
+        time.sleep(0.7)
         assert len(summarizer.inputs) == 2
+
+
+def test_finished_summary_is_not_generated_again(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    _, uid = handoff(admin)
+    assert summary_result(admin, uid)["summary_status"] == "ready"
+    services = admin.app.state.services  # type: ignore[attr-defined]
+    # Halaman percakapan masih membaca "pending" tepat saat ringkasannya selesai.
+    assert admin.portal is not None
+    admin.portal.call(start_summary, services, UUID(uid))
+    eventually(lambda: not services.summary_due)
+    assert len(summarizer.inputs) == 1
 
 
 def test_message_during_first_summary_is_included(
@@ -507,7 +521,7 @@ def test_reply_cancels_pending_refresh(
     make_client: MakeClient, db: Store, summarizer: FakeSummarizer
 ) -> None:
     add_admin(db)
-    with make_client(summary_refresh_seconds=0.3) as admin:
+    with make_client(summary_refresh_seconds=0.6) as admin:
         login(admin)
         token, uid = handoff(admin)
         previous = summary_result(admin, uid)["summary"]
@@ -516,7 +530,7 @@ def test_reply_cancels_pending_refresh(
         assert reply(admin, uid).status_code == 201
         case = summary_result(admin, uid)
         assert case["summary_status"] == "ready" and case["summary"] == previous
-        time.sleep(0.35)
+        time.sleep(0.7)
         assert len(summarizer.inputs) == 1
 
 

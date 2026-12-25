@@ -67,7 +67,8 @@ def _final(handoff: Handoff) -> bool:
 async def _update(services: Services, handoff_id: UUID, turn: float) -> None:
     async with AsyncSession(services.engine) as session:
         handoff = await session.get(Handoff, handoff_id)
-        if handoff is None:
+        # Bisa sudah selesai jika dimulai ulang tepat saat admin membuka halamannya.
+        if handoff is None or handoff.summary_status != "pending":
             return
         reason, summary = handoff.reason, handoff.summary
         final = _final(handoff)
