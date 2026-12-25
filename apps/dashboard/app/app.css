@@ -80,6 +80,8 @@
   }
   html {
     @apply font-sans;
+    /* Tanpa ini, titik huruf "i" tebal menyatu dengan batangnya di Chrome Linux. */
+    text-rendering: geometricPrecision;
   }
   body {
     @apply bg-background text-foreground antialiased;
@@ -101,7 +103,7 @@
   li,
   h1,
   h2,
-  dd {
+  blockquote {
     overflow-wrap: anywhere;
   }
 }

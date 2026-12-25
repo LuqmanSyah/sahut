@@ -24,6 +24,8 @@
     100% / 1.5 "Familjen Grotesk",
     system-ui,
     sans-serif;
+  /* Tanpa ini, titik huruf "i" tebal menyatu dengan batangnya di Chrome Linux. */
+  text-rendering: geometricPrecision;
   color: var(--night);
   background: white;
   scroll-padding-block: 1rem 7rem;
