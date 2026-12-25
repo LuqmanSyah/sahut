@@ -7,7 +7,9 @@ from encoders import FakeEncoder
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
+from sahut.answers import approve, save_draft
 from sahut.config import DOCUMENTS, Settings
+from sahut.database import FailedQuestion
 from sahut.documents import parse_content, parse_document
 from sahut.knowledge import (
     PgIndex,
@@ -158,3 +160,54 @@ def test_replace_refuses_main_database(
     with pytest.raises(ValueError, match="evaluasi"):
         asyncio.run(replace_documents(engine, FakeEncoder(), settings, tmp_path))
     connection.execute.assert_not_awaited()
+
+
+async def add_answer(
+    engine: AsyncEngine, encoder: FakeEncoder, settings: Settings
+) -> None:
+    async with AsyncSession(engine) as session, session.begin():
+        item = FailedQuestion(question="Lokasi toko?", status="new")
+        session.add(item)
+        await session.flush()
+        uid = item.id
+        save_draft(session, item, None, item.question, "Toko ada di Jalan Senja.")
+    await approve(
+        engine, encoder, settings, uid, "Lokasi toko?", "Toko ada di Jalan Senja."
+    )
+
+
+def test_search_includes_only_active_admin_answers(
+    engine: AsyncEngine, settings: Settings
+) -> None:
+    async def scenario() -> None:
+        encoder = FakeEncoder()
+        index = PgIndex(engine, encoder, MODEL)
+        await process_version(engine, encoder, settings, await add(engine))
+        await add_answer(engine, encoder, settings)
+        found = await index.search("Lokasi toko?", [], 6)
+        (answer,) = [chunk for chunk in found if chunk.document_type == "admin_answer"]
+        assert answer.label == "Jawaban admin" and "Jalan Senja" in answer.content
+        assert sum(chunk.document_type == "faq" for chunk in found) == 2
+        async with engine.begin() as connection:
+            await connection.execute(
+                text(
+                    "UPDATE knowledge_chunks SET is_active = false WHERE knowledge_answer_id IS NOT NULL"
+                )
+            )
+        remaining = await index.search("Lokasi toko?", [], 6)
+        assert [chunk.document_type for chunk in remaining] == ["faq", "faq"]
+
+    asyncio.run(scenario())
+
+
+def test_replace_documents_clears_previous_answers(
+    engine: AsyncEngine, settings: Settings, tmp_path: Path
+) -> None:
+    async def scenario() -> None:
+        encoder = FakeEncoder()
+        await add_answer(engine, encoder, settings)
+        assert await replace_documents(engine, encoder, settings, tmp_path) == 0
+        assert await row(engine, "SELECT count(*) FROM knowledge_answers") == (0,)
+        assert await row(engine, "SELECT count(*) FROM failed_questions") == (0,)
+
+    asyncio.run(scenario())

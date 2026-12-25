@@ -24,9 +24,16 @@ const formats: Record<StoreDocument["type"], { accept: string; hint: string }> =
   };
 const types = ["faq", "policy", "catalog"] as const;
 
-export function DocumentForm({ onDone }: { onDone: () => void }) {
+export function DocumentForm({
+  item,
+  onDone,
+}: {
+  item: StoreDocument | undefined;
+  onDone: () => void;
+}) {
   const { Form, state, data } = useFetcher<typeof clientAction>();
-  const [type, setType] = useState<StoreDocument["type"]>("faq");
+  const [chosen, setChosen] = useState<StoreDocument["type"]>("faq");
+  const type = item?.type ?? chosen;
   const uploading = state !== "idle";
   const problem = uploading ? null : data?.problem;
 
@@ -43,24 +50,28 @@ export function DocumentForm({ onDone }: { onDone: () => void }) {
         if (uploading) event.preventDefault();
       }}
     >
-      <fieldset>
-        <legend className="mb-1 font-medium">Jenis dokumen</legend>
-        <div className="flex flex-wrap gap-x-5">
-          {types.map((value) => (
-            <label key={value} className="flex min-h-11 items-center gap-2">
-              <input
-                type="radio"
-                name="type"
-                value={value}
-                checked={type === value}
-                onChange={() => setType(value)}
-                className="size-5 accent-night"
-              />
-              {documentTypes[value]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
+      {item ? (
+        <input type="hidden" name="id" value={item.id} />
+      ) : (
+        <fieldset>
+          <legend className="mb-1 font-medium">Jenis dokumen</legend>
+          <div className="flex flex-wrap gap-x-5">
+            {types.map((value) => (
+              <label key={value} className="flex min-h-11 items-center gap-2">
+                <input
+                  type="radio"
+                  name="type"
+                  value={value}
+                  checked={type === value}
+                  onChange={() => setChosen(value)}
+                  className="size-5 accent-night"
+                />
+                {documentTypes[value]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <div className="grid gap-1.5">
         <Label htmlFor="file">File</Label>
         <Input
@@ -104,7 +115,11 @@ export function DocumentForm({ onDone }: { onDone: () => void }) {
         />
       )}
       <Button type="submit" aria-disabled={uploading}>
-        {uploading ? "Mengunggah..." : "Unggah dokumen"}
+        {uploading
+          ? "Mengunggah..."
+          : item
+            ? "Unggah versi baru"
+            : "Unggah dokumen"}
       </Button>
     </Form>
   );

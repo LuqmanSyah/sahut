@@ -10,6 +10,7 @@ from typing import Never
 import psycopg
 from argon2 import PasswordHasher
 from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,12 +25,15 @@ from .evaluation import (
     prepare_run,
     report,
     run_directory,
+    teach,
 )
 from .knowledge import PgIndex, replace_documents
 from .llm import ANSWER, GeminiClient, RateLimiter
 from .models import ChatMessage, Decision, Search
 from .pipeline import Pipeline
 from .retrieval import build_index
+
+_EVAL_LOCK = 7_244_802  # Nomor bebas untuk pg_try_advisory_lock.
 
 
 class Parser(argparse.ArgumentParser):
@@ -173,8 +177,15 @@ async def open_search(
     encoder = await asyncio.to_thread(Embedder, settings)
     engine = create_engine(settings, name)
     try:
-        total = await replace_documents(engine, encoder, settings)
-        yield PgIndex(engine, encoder, settings.embedding_model), total
+        async with engine.connect() as connection:
+            # Dua evaluasi bersamaan akan saling mengganti isi database ini.
+            guard = await connection.execution_options(isolation_level="AUTOCOMMIT")
+            if not await guard.scalar(select(func.pg_try_advisory_lock(_EVAL_LOCK))):
+                raise ValueError(
+                    "Evaluasi atau kalibrasi lain sedang berjalan. Tunggu sampai selesai."
+                )
+            total = await replace_documents(engine, encoder, settings)
+            yield PgIndex(engine, encoder, settings.embedding_model), total
     finally:
         await engine.dispose()
 
@@ -245,8 +256,13 @@ async def run(args: argparse.Namespace) -> int:
             search=args.search,
         )
         async with open_search(settings, args.search) as (index, _):
+
+            async def prepare() -> None:
+                if isinstance(index, PgIndex):
+                    await teach(index, settings, evaluation.dataset)
+
             status = await evaluate(
-                directory, evaluation, Pipeline(settings, index, client)
+                directory, evaluation, Pipeline(settings, index, client), prepare
             )
         print("Hasil evaluasi di", directory)
         if status:

@@ -8,9 +8,10 @@ import {
   useRevalidator,
 } from "react-router";
 import { Mark } from "~/components/brand";
-import { PageError } from "~/components/page";
+import { focusTitle, PageError } from "~/components/page";
 import { PageSkeleton } from "~/components/skeletons";
 import { api } from "~/lib/api";
+import { drafts } from "~/lib/drafts";
 import { connect } from "~/lib/live";
 import { useNotice } from "~/lib/notice";
 import { load } from "~/lib/route";
@@ -22,6 +23,7 @@ export function clientLoader({ request }: Route.ClientLoaderArgs) {
       api.me(request.signal),
       api.handoffs("open", 1, request.signal),
     ]);
+    drafts.own(admin.id);
     const waiting = open.items.filter((item) => item.needs_reply).length;
     return {
       admin,
@@ -81,15 +83,13 @@ function useTitleFocus(pathname: string) {
   useEffect(() => {
     if (previous.current === pathname) return;
     previous.current = pathname;
-    const title = document.querySelector<HTMLElement>("#isi h1");
-    if (!title) return;
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
+    focusTitle();
   }, [pathname]);
 }
 
 const pages = [
   { to: "/", name: "Antrean", within: /^\/(percakapan\/.*)?$/ },
+  { to: "/pertanyaan", name: "Pertanyaan", within: /^\/pertanyaan/ },
   { to: "/dokumen", name: "Dokumen", within: /^\/dokumen/ },
 ];
 
@@ -173,7 +173,7 @@ export default function Admin({ loaderData }: Route.ComponentProps) {
           className="pointer-events-none fixed inset-x-4 bottom-5 flex justify-center md:left-60"
         >
           {notice && (
-            <p className="animate-in rounded-lg bg-sage px-5 py-3 font-medium text-white fade-in slide-in-from-bottom-2">
+            <p className="animate-in rounded-lg bg-night px-5 py-3 font-medium text-white fade-in slide-in-from-bottom-2">
               {notice}
             </p>
           )}

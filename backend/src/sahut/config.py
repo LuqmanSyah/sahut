@@ -48,6 +48,8 @@ class Settings(BaseSettings):
     ip_messages_per_minute: int = Field(default=15, gt=0)
     ip_messages_per_day: int = Field(default=100, gt=0)
     ip_conversations_per_hour: int = Field(default=5, gt=0)
+    # Ringkasan dibuat ulang setelah pelanggan berhenti menulis selama ini (FR-25).
+    summary_refresh_seconds: float = Field(default=30, gt=0)
     # Batas NF-03 adalah 25 detik. Sisa satu detik untuk menyimpan pengalihan.
     reply_deadline_seconds: float = Field(default=24, gt=0)
 

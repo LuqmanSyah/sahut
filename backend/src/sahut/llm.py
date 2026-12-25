@@ -164,6 +164,8 @@ class GeminiClient[T: BaseModel]:
                     input_tokens += prompt
                     output_tokens += generated
                 raw = response.output_text
+                if raw:  # PostgreSQL menolak karakter NUL.
+                    raw = raw.replace("\x00", "").replace("\\u0000", "")
                 if response.status == "completed" and raw:
                     return LlmResult(
                         self.task.output.model_validate_json(raw),

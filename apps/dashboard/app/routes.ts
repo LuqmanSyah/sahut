@@ -11,6 +11,8 @@ export default [
   layout("routes/admin.tsx", [
     index("routes/queue.tsx"),
     route("percakapan/:id", "routes/conversation.tsx"),
+    route("pertanyaan", "routes/questions.tsx"),
+    route("pertanyaan/:id", "routes/question.tsx"),
     route("dokumen", "routes/documents.tsx"),
     route("*", "routes/missing.tsx"),
   ]),

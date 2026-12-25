@@ -4,6 +4,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, model_validator
 
 type DocumentType = Literal["faq", "catalog", "policy"]
+type SourceType = Literal["faq", "catalog", "policy", "admin_answer"]
 type Intent = Literal[
     "general_question", "complaint", "human_request", "order_specific", "small_talk"
 ]
@@ -29,7 +30,7 @@ type ErrorKind = Literal[
 
 
 class Chunk(BaseModel):
-    document_type: DocumentType
+    document_type: SourceType
     document_title: str
     heading: str
     content: str
@@ -37,6 +38,9 @@ class Chunk(BaseModel):
 
     @property
     def label(self) -> str:
+        # Pertanyaan di jawaban admin tidak ditampilkan ke pelanggan (PRD 5.5).
+        if self.document_type == "admin_answer":
+            return self.document_title
         return f"{self.document_title}, {self.heading}"
 
 

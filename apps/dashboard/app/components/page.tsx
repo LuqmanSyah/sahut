@@ -10,6 +10,14 @@ import { MAX_PAGES } from "~/lib/route";
 import type { clientLoader } from "~/routes/admin";
 import { Button } from "./ui/button";
 
+/** Lanjutkan dari judul halaman, bukan dari elemen yang baru saja hilang. */
+export function focusTitle() {
+  const title = document.querySelector<HTMLElement>("#isi h1");
+  if (!title) return;
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+}
+
 /** Judul tab memuat jumlah yang perlu dibalas, agar terlihat saat tab lain terbuka. */
 export function PageTitle({ children }: { children: string }) {
   const shell = useRouteLoaderData<typeof clientLoader>("routes/admin");

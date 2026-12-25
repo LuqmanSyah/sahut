@@ -6,6 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from ..answers import InvalidState
+
 logger = logging.getLogger("sahut")
 
 
@@ -51,6 +53,10 @@ def add_error_handlers(app: FastAPI) -> None:
     @app.exception_handler(ApiError)
     async def api_error(_: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc)
+
+    @app.exception_handler(InvalidState)
+    async def invalid_state(_: Request, exc: InvalidState) -> JSONResponse:
+        return error_response(ApiError(409, "invalid_state", str(exc)))
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:

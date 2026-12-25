@@ -93,6 +93,10 @@ test("masuk ulang setelah sesi habis memulihkan percakapan dan draf", async ({
 
 test("keluar menghapus draf dan menutup akses antrean", async ({ page }) => {
   await login(page);
+  await openConversation(page, "bicara langsung");
+  await page.getByRole("button", { name: "Tandai selesai" }).click();
+  const notice = page.getByText("Percakapan ditandai selesai.");
+  await expect(notice).toBeVisible();
   const id = await openConversation(page, "jahitan sobek");
   const stored = () =>
     page.evaluate((key) => sessionStorage.getItem(key), `sahut:tulisan:${id}`);
@@ -101,6 +105,10 @@ test("keluar menghapus draf dan menutup akses antrean", async ({ page }) => {
   await page.getByRole("button", { name: "Keluar" }).click();
   await expect(page).toHaveURL("/login");
   expect(await stored()).toBeNull();
+  await login(page, "kosong@lemarisenja.test");
+  await expect(notice).toHaveCount(0);
+  await page.getByRole("button", { name: "Keluar" }).click();
+  await expect(page).toHaveURL("/login");
   await page.goto("/");
   await expect(page).toHaveURL("/login");
   await expect(page.getByLabel("Email")).toBeVisible();

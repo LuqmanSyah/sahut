@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Literal, Protocol
 from uuid import UUID
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from .config import DOCUMENTS, Settings
@@ -15,6 +15,7 @@ from .models import ChatMessage, Chunk, DocumentType, RetrievedChunk
 from .retrieval import Encoder, search_queries
 
 logger = logging.getLogger("sahut")
+ADMIN_ANSWER = "Jawaban admin"
 
 
 class TextEncoder(Encoder, Protocol):
@@ -48,11 +49,12 @@ class PgIndex:
                 Document.title,
                 score.label("score"),
             )
-            .join(
+            # Potongan tanpa dokumen berasal dari jawaban admin.
+            .outerjoin(
                 DocumentVersion,
                 KnowledgeChunk.document_version_id == DocumentVersion.id,
             )
-            .join(Document, DocumentVersion.document_id == Document.id)
+            .outerjoin(Document, DocumentVersion.document_id == Document.id)
             .where(
                 KnowledgeChunk.is_active,
                 KnowledgeChunk.embedding_model == self.embedding_model,
@@ -65,8 +67,8 @@ class PgIndex:
         return [
             RetrievedChunk(
                 id=row.id,
-                document_type=row.type,
-                document_title=row.title,
+                document_type=row.type or "admin_answer",
+                document_title=row.title or ADMIN_ANSWER,
                 heading=row.heading,
                 content=row.content,
                 embedding_model=self.embedding_model,
@@ -87,9 +89,21 @@ async def add_document(
     document = Document(type=kind, title=chunks[0].document_title, is_active=False)
     session.add(document)
     await session.flush()
+    return await add_version(session, document.id, filename, raw)
+
+
+async def add_version(
+    session: AsyncSession, document_id: UUID, filename: str, raw: bytes
+) -> DocumentVersion:
+    """Simpan versi berikutnya. Versi yang aktif tetap dipakai sampai ini selesai."""
+    last = await session.scalar(
+        select(func.max(DocumentVersion.version_no)).where(
+            DocumentVersion.document_id == document_id
+        )
+    )
     version = DocumentVersion(
-        document_id=document.id,
-        version_no=1,
+        document_id=document_id,
+        version_no=(last or 0) + 1,
         filename=filename,
         content=raw.decode("utf-8-sig"),
         status="processing",
@@ -97,6 +111,18 @@ async def add_document(
     session.add(version)
     await session.flush()
     return version
+
+
+async def stop_using(session: AsyncSession, document_id: UUID) -> None:
+    """Matikan semua potongan dokumen. Isinya disimpan untuk sitasi yang lama."""
+    versions = select(DocumentVersion.id).where(
+        DocumentVersion.document_id == document_id
+    )
+    await session.execute(
+        update(KnowledgeChunk)
+        .where(KnowledgeChunk.document_version_id.in_(versions))
+        .values(is_active=False)
+    )
 
 
 async def process_version(
@@ -131,6 +157,15 @@ async def process_version(
             version = await _lock(session, version_id)
             if version is None:
                 return None
+            await stop_using(session, version.document_id)
+            await session.execute(
+                update(DocumentVersion)
+                .where(
+                    DocumentVersion.document_id == version.document_id,
+                    DocumentVersion.status == "active",
+                )
+                .values(status="replaced")
+            )
             session.add_all(
                 KnowledgeChunk(
                     document_version_id=version_id,
@@ -194,7 +229,7 @@ async def replace_documents(
         name = await connection.scalar(select(func.current_database()))
         if not str(name).endswith(("_eval", "_test")):
             raise ValueError("Hanya database evaluasi yang boleh dikosongkan.")
-        await connection.execute(text("TRUNCATE documents CASCADE"))
+        await connection.execute(text("TRUNCATE documents, failed_questions CASCADE"))
     for path in sorted(directory.iterdir()):
         if not path.is_file() or path.name.startswith("."):
             continue

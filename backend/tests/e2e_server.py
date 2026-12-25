@@ -31,7 +31,12 @@ DATABASE = "sahut_e2e_test"
 EMAIL, PASSWORD = "raka@lemarisenja.test", "kata-sandi-fiktif"
 APPS = Path(__file__).parents[2] / "apps"
 # Topik pertanyaan yang dikenali LLM tiruan, beserta kata yang dicari di sumber.
-TOPICS = {"cod": "cod", "toko fisik": "toko fisik", "offline": "toko fisik"}
+TOPICS = {
+    "cod": "cod",
+    "kado": "kado",
+    "toko fisik": "toko fisik",
+    "offline": "toko fisik",
+}
 
 
 class TopicLlm:
@@ -126,6 +131,7 @@ def main() -> None:
             "widget_origins": [ORIGIN],
             "admin_origins": [ORIGIN],
             "retrieval_min_score": 0.1,
+            "summary_refresh_seconds": 0.5,
             # Semua percakapan uji datang dari satu IP.
             "ip_messages_per_minute": 1000,
             "ip_messages_per_day": 1000,

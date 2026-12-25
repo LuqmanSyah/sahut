@@ -92,3 +92,75 @@ test("dua halaman antrean digabung memakai cursor dan more dari halaman terakhir
     ]);
   }
 });
+
+test("unggahan dengan ID menambah versi, tanpa ID membuat dokumen", async () => {
+  const form = new FormData();
+  form.set("file", new File(["# FAQ"], "faq.md"));
+  const fetch = spyOn(globalThis, "fetch");
+  for (const [id, path] of [
+    [undefined, "/documents"],
+    ["a/b", "/documents/a%2Fb/versions"],
+  ] as const) {
+    fetch.mockResolvedValueOnce(
+      Response.json(
+        {
+          id: "a/b",
+          title: "FAQ",
+          filename: "faq.md",
+          type: "faq",
+          version_no: id ? 2 : 1,
+          is_active: false,
+          status: "processing",
+          active_version_no: null,
+          error_message: null,
+          created_at: "2026-12-23T10:00:00Z",
+        },
+        { status: 202 },
+      ),
+    );
+    if (id) await api.upload(form, id);
+    else await api.upload(form);
+    const call = fetch.mock.calls.at(-1);
+    expect(call?.[0]).toBe(`/api/v1/admin${path}`);
+    expect(call?.[1]?.method).toBe("POST");
+    expect(call?.[1]?.body).toBe(form);
+  }
+});
+
+const draft = { question: "Ada toko fisik?", answer: "Hanya toko daring." };
+const saved = {
+  id: "q",
+  status: "draft",
+  customer_message: "Ada toko?",
+  handoff_id: "h",
+  reason: "not_found",
+  question: draft.question,
+  draft_answer: draft.answer,
+  approved_answer: null,
+  is_active: false,
+  created_at: "2026-12-23T10:00:00Z",
+  approved_at: null,
+} as const;
+
+test("menyimpan dan menyetujui draf mengirim pertanyaan beserta jawabannya", async () => {
+  const fetch = spyOn(globalThis, "fetch");
+  for (const [send, method, action] of [
+    [api.saveDraft, "PUT", "draft"],
+    [api.approve, "POST", "approve"],
+  ] as const) {
+    fetch.mockResolvedValueOnce(Response.json(saved));
+    expect(await send(saved.id, draft)).toEqual(saved);
+    const call = fetch.mock.calls.at(-1);
+    expect(call?.[0]).toBe(`/api/v1/admin/failed-questions/q/${action}`);
+    expect(call?.[1]).toMatchObject({ method, body: JSON.stringify(draft) });
+  }
+});
+
+test("status pertanyaan yang tidak dikenal menjadi 502", async () => {
+  spyOn(globalThis, "fetch").mockResolvedValue(
+    Response.json({ ...saved, status: "unknown" }),
+  );
+  await expect(api.question(saved.id, signal)).rejects.toMatchObject({
+    status: 502,
+  });
+});

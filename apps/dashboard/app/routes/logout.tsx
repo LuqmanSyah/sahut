@@ -21,5 +21,6 @@ export async function clientAction() {
   }
   drafts.clear();
   forget();
+  notify("");
   return redirect("/login");
 }

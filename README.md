@@ -2,7 +2,7 @@
 
 Layanan pelanggan berbasis AI untuk toko online, dengan chat RAG, pengalihan ke agen manusia, dan dasbor admin.
 
-**Status:** Dalam pengembangan
+**Status:** Semua kebutuhan Must, Should, dan Could di [PRD](docs/PRD.md) sudah dikerjakan, jadi tidak ada yang ditunda. Yang tersisa adalah penilaian manusia untuk [hasil set uji akhir](backend/evals/reports/final-01/report.md) dan deploy (Tahap 6).
 
 ## Menjalankan API
 

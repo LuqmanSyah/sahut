@@ -52,15 +52,31 @@ const storeDocument = object({
   version_no: count,
   status: oneOf("processing", "active", "replaced", "failed"),
   error_message: nullable(text),
+  active_version_no: nullable(count),
   created_at: text,
+});
+const question = object({
+  id: text,
+  status: oneOf("new", "draft", "approved", "ignored"),
+  customer_message: text,
+  handoff_id: nullable(text),
+  reason: nullable(reason),
+  question: nullable(text),
+  draft_answer: nullable(text),
+  approved_answer: nullable(text),
+  is_active: flag,
+  created_at: text,
+  approved_at: nullable(text),
 });
 const admin = object({ id: text, email: text });
 
+type Draft = { question: string; answer: string };
 export type Reason = Infer<typeof reason>;
 export type Message = Infer<typeof message>;
 export type HandoffItem = Infer<typeof handoffItem>;
 export type Handoff = Infer<typeof handoff>;
 export type StoreDocument = Infer<typeof storeDocument>;
+export type Question = Infer<typeof question>;
 
 const page = <T>(item: Guard<T>) =>
   object({ items: list(item), next_cursor: nullable(text) });
@@ -102,9 +118,14 @@ async function request<T>(
   throw new ApiError(response.ok ? 502 : response.status, reported);
 }
 
-function post<T>(path: string, valid: Guard<T>, body?: unknown) {
+function post<T>(
+  path: string,
+  valid: Guard<T>,
+  body?: unknown,
+  method = "POST",
+) {
   return request(path, valid, {
-    method: "POST",
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
@@ -158,6 +179,38 @@ export const api = {
     }),
   documents: (amount: number, signal: AbortSignal) =>
     pages("/documents?", storeDocument, amount, signal),
-  upload: (form: FormData) =>
-    request("/documents", storeDocument, { method: "POST", body: form }),
+  /** Tanpa ID menjadi dokumen baru. Dengan ID menjadi versi penggantinya. */
+  upload: (form: FormData, id?: string) =>
+    request(
+      id ? `/documents/${encodeURIComponent(id)}/versions` : "/documents",
+      storeDocument,
+      { method: "POST", body: form },
+    ),
+  deactivate: (id: string) =>
+    post(`/documents/${encodeURIComponent(id)}/deactivate`, storeDocument),
+  questions: (
+    status: Question["status"],
+    amount: number,
+    signal: AbortSignal,
+  ) => pages(`/failed-questions?status=${status}&`, question, amount, signal),
+  question: (id: string, signal: AbortSignal) =>
+    request(`/failed-questions/${encodeURIComponent(id)}`, question, {
+      signal,
+    }),
+  saveDraft: (id: string, draft: Draft) =>
+    post(
+      `/failed-questions/${encodeURIComponent(id)}/draft`,
+      question,
+      draft,
+      "PUT",
+    ),
+  /** `draft` adalah yang dilihat admin. Server menolak jika isinya sudah berubah. */
+  approve: (id: string, draft: Draft) =>
+    post(
+      `/failed-questions/${encodeURIComponent(id)}/approve`,
+      question,
+      draft,
+    ),
+  changeQuestion: (id: string, action: "ignore" | "restore" | "deactivate") =>
+    post(`/failed-questions/${encodeURIComponent(id)}/${action}`, question),
 };

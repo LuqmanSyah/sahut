@@ -26,6 +26,12 @@ test("ringkasan mendahului riwayat berlabel dan pesan HTML tetap teks", async ({
   const log = page.getByRole("log");
   await expect(summary(page)).toContainText("Dibuat AI");
   await expect(summary(page)).toContainText("jahitan sobek");
+  await expect(
+    summary(page).getByRole("heading", { name: "Yang sudah dijawab AI" }),
+  ).toBeVisible();
+  const previous = summary(page).getByRole("listitem");
+  await expect(previous).toContainText("Harga Kemeja Linen Sore Rp189.000.");
+  await expect(previous).toContainText("Sumber: Katalog, Kemeja Linen Sore");
   await expect(summary(page).or(log)).toHaveText([
     /Ringkasan/,
     /Kemeja Linen Sore/,
@@ -43,12 +49,34 @@ test("ringkasan mendahului riwayat berlabel dan pesan HTML tetap teks", async ({
 
   await page.getByRole("link", { name: "Kembali ke antrean" }).click();
   await openConversation(page, "LS-72");
+  await expect(summary(page)).not.toContainText("Yang sudah dijawab AI");
   await expect(log.getByText("Admin", { exact: true })).toBeVisible();
   const dates = log.getByRole("listitem").filter({
     hasText: /^(Senin|Selasa|Rabu|Kamis|Jumat|Sabtu|Minggu),? \d+ /,
   });
   await expect(dates).toHaveCount(2);
   expect(new Set(await dates.allTextContents()).size).toBe(2);
+});
+
+test("ringkasan hanya mencantumkan jawaban AI sebelum percakapan dialihkan", async ({
+  page,
+}) => {
+  await page.route("**/admin/handoffs/*", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.messages.push({
+      ...json.messages[1],
+      id: crypto.randomUUID(),
+      seq: 99,
+      body: "Stoknya ditambah pekan depan.",
+      created_at: new Date().toISOString(),
+    });
+    await route.fulfill({ response, json });
+  });
+  await openConversation(page, "jahitan sobek");
+  await expect(page.getByRole("log")).toContainText("Stoknya ditambah");
+  await expect(summary(page).getByRole("listitem")).toHaveCount(1);
+  await expect(summary(page)).not.toContainText("Stoknya ditambah");
 });
 
 test("ringkasan menyusul tanpa mengganggu tulisan dan Ctrl+Enter mengirim balasan pertama", async ({

@@ -4,6 +4,7 @@ import type {
   Handoff,
   HandoffItem,
   Message,
+  Question,
   StoreDocument,
 } from "../app/lib/api";
 import { record } from "../app/lib/guard";
@@ -12,6 +13,7 @@ type World = {
   admin: { id: string; email: string };
   handoffs: Handoff[];
   documents: StoreDocument[];
+  questions: Question[];
   sent: Map<string, Message>;
   clients: Set<ServerWebSocket<World>>;
   expired: boolean;
@@ -96,12 +98,31 @@ function resolve(h: Handoff, time: number) {
   return { id: h.id, status: h.status, resolved_at: h.resolved_at };
 }
 
+function question(h: Handoff): Question {
+  return {
+    id: crypto.randomUUID(),
+    customer_message: h.customer_message,
+    handoff_id: h.id,
+    reason: h.reason,
+    created_at: h.created_at,
+    status: "new",
+    question: null,
+    draft_answer: null,
+    approved_answer: null,
+    approved_at: null,
+    is_active: false,
+  };
+}
+
+const failed = "Pemrosesan gagal. Unggah ulang dokumennya.";
+
 function document(
   type: StoreDocument["type"],
   title: string,
   filename: string,
   status: StoreDocument["status"],
   time: number,
+  active: number | null = status === "active" ? 1 : null,
 ): StoreDocument {
   return {
     id: crypto.randomUUID(),
@@ -111,9 +132,9 @@ function document(
     status,
     version_no: 1,
     created_at: iso(time),
-    is_active: status === "active",
-    error_message:
-      status === "failed" ? "Pemrosesan gagal. Unggah ulang dokumennya." : null,
+    is_active: active !== null,
+    active_version_no: active,
+    error_message: status === "failed" ? failed : null,
   };
 }
 
@@ -122,6 +143,7 @@ function createWorld(email: string) {
     admin: { id: crypto.randomUUID(), email },
     handoffs: [],
     documents: [],
+    questions: [],
     sent: new Map(),
     clients: new Set(),
     expired: false,
@@ -130,14 +152,20 @@ function createWorld(email: string) {
   const now = Date.now();
   if (email === "kosong@lemarisenja.test") return world;
   if (email === "ramai@lemarisenja.test") {
-    for (let i = 1; i <= 60; i++)
+    for (let i = 1; i <= 60; i++) {
+      const time = now - (61 - i) * minute;
       world.handoffs.push(
-        handoff(
-          "order_specific",
-          `Bagaimana status pesanan LS-${i}?`,
-          now - (61 - i) * minute,
-        ),
+        handoff("order_specific", `Bagaimana status pesanan LS-${i}?`, time),
       );
+      const done = handoff(
+        "not_found",
+        `Kapan produk ${i} tersedia lagi?`,
+        time - day,
+      );
+      resolve(done, time);
+      world.handoffs.push(done);
+      world.questions.push(question(done));
+    }
     return world;
   }
 
@@ -175,17 +203,60 @@ function createWorld(email: string) {
   );
   append(human, "admin", "Halo, ada yang bisa saya bantu?", now - 40 * minute);
   world.handoffs.push(complaint, order, shop, skirt, human);
-  for (const days of [1, 3]) {
+  function completed(body: string, days: number, reply: string) {
     const time = now - days * day;
-    const question =
-      days === 1
-        ? "Kapan Kemeja Linen Sore tersedia lagi?"
-        : "Kapan Rok Plisket Kala tersedia lagi?";
-    const done = handoff("not_found", question, time - 10 * minute, question);
-    append(done, "admin", "Stok baru tersedia pekan depan.", time - minute);
+    const done = handoff("not_found", body, time - 10 * minute, body);
+    append(done, "admin", reply, time - minute);
     resolve(done, time);
     world.handoffs.push(done);
+    return question(done);
   }
+  world.questions.push(
+    question(shop),
+    {
+      ...completed(
+        "Kapan Kemeja Linen Sore tersedia lagi?",
+        1,
+        "Stok baru tersedia pekan depan.",
+      ),
+      status: "draft",
+      question: "Kapan stok Kemeja Linen Sore ditambah?",
+      draft_answer: "Stok baru datang setiap awal bulan.",
+    },
+    {
+      ...completed(
+        "Kapan Rok Plisket Kala tersedia lagi?",
+        3,
+        "Stok baru tersedia pekan depan.",
+      ),
+      status: "approved",
+      question: "Kapan stok Rok Plisket Kala ditambah?",
+      approved_answer: "Stok Rok Plisket Kala ditambah setiap Senin.",
+      approved_at: iso(now - 3 * day),
+      is_active: true,
+    },
+    {
+      id: crypto.randomUUID(),
+      status: "approved",
+      customer_message: "bisa dibungkus kado ga",
+      handoff_id: null,
+      reason: null,
+      question: "Apakah bisa dibungkus kado?",
+      draft_answer: null,
+      approved_answer: "Bisa, tanpa biaya tambahan.",
+      is_active: true,
+      created_at: iso(now - 40 * day),
+      approved_at: iso(now - 39 * day),
+    },
+    {
+      ...completed(
+        "Kalian jual sepatu juga?",
+        5,
+        "Kami hanya menjual pakaian.",
+      ),
+      status: "ignored",
+    },
+  );
   world.documents.push(
     document("faq", "FAQ Lemari Senja", "faq.md", "active", now - day),
     document(
@@ -203,6 +274,25 @@ function createWorld(email: string) {
       "failed",
       now - 4 * day,
     ),
+    {
+      ...document(
+        "faq",
+        "Panduan Ukuran",
+        "ukuran-baru.md",
+        "failed",
+        now - 5 * day,
+        1,
+      ),
+      version_no: 2,
+    },
+    document(
+      "policy",
+      "Kebijakan Promo",
+      "promo.md",
+      "active",
+      now - 6 * day,
+      null,
+    ),
   );
   return world;
 }
@@ -213,6 +303,9 @@ function error(status: number, code: string, message: string) {
 const invalid = () =>
   error(422, "validation_error", "Isi permintaan tidak sesuai.");
 const missing = () => error(404, "not_found", "Data tidak ditemukan.");
+const conflict = (message: string) => error(409, "invalid_state", message);
+const processing = () =>
+  conflict("Dokumen ini masih diproses. Tunggu sampai selesai.");
 const empty = () => new Response(null, { status: 204 });
 const cookie = (token: string) => ({
   "Set-Cookie": `sahut_session=${token}; HttpOnly; SameSite=Strict; Path=/${token ? "" : "; Max-Age=0"}`,
@@ -256,8 +349,12 @@ function emit(world: World, type: string, data: unknown, h?: Handoff) {
   for (const client of world.clients) client.send(event);
 }
 
-function page<T extends { id: string }>(rows: T[], params: URLSearchParams) {
-  const limit = Number(params.get("limit") ?? 50);
+function page<T extends { id: string }>(
+  rows: T[],
+  params: URLSearchParams,
+  defaultLimit = 50,
+) {
+  const limit = Number(params.get("limit") ?? defaultLimit);
   const cursor = params.get("cursor");
   const start =
     cursor === null ? 0 : rows.findIndex((row) => row.id === cursor) + 1;
@@ -336,7 +433,86 @@ function change(world: World, h: Handoff, action: string, data: unknown) {
   return Response.json({ message }, { status: 201 });
 }
 
-async function upload(world: World, req: Request) {
+function mask(text: string) {
+  return text
+    .trim()
+    .replace(/[\w.+%-]+@(?:[\w-]+\.)+[a-zA-Z]{2,}\b/g, "[email disamarkan]");
+}
+
+function saveDraft(q: Question, data: unknown) {
+  if (
+    !record(data) ||
+    typeof data.question !== "string" ||
+    typeof data.answer !== "string"
+  )
+    return invalid();
+  const question = mask(data.question);
+  const answer = mask(data.answer);
+  if (!question || !answer)
+    return error(
+      422,
+      "validation_error",
+      "Isi pertanyaan dan jawabannya lebih dulu.",
+    );
+  if ([...answer].length > 1500)
+    return error(
+      422,
+      "message_too_long",
+      "Jawabannya terlalu panjang untuk dibaca AI sekaligus. Ringkas dulu.",
+    );
+  if (q.status === "ignored")
+    return conflict("Kembalikan dulu pertanyaan ini sebelum menulis jawaban.");
+  q.question = question;
+  q.draft_answer = answer;
+  if (q.status === "new") q.status = "draft";
+  return Response.json(q);
+}
+
+function changeQuestion(q: Question, action: string, data: unknown) {
+  switch (action) {
+    case "approve":
+      if (q.status === "ignored" || !q.draft_answer)
+        return conflict("Belum ada draf yang bisa disetujui.");
+      if (!record(data)) return invalid();
+      if (data.question !== q.question || data.answer !== q.draft_answer)
+        return conflict(
+          "Draf yang tersimpan berbeda dari yang kamu lihat. Periksa lagi, lalu setujui.",
+        );
+      if (q.draft_answer.includes("gagal diproses"))
+        return error(
+          500,
+          "internal_error",
+          "Jawaban belum dipakai AI karena gagal diproses. Drafnya tetap tersimpan, jadi coba setujui lagi.",
+        );
+      q.approved_answer = q.draft_answer;
+      q.draft_answer = null;
+      q.approved_at = iso(Date.now());
+      q.status = "approved";
+      q.is_active = true;
+      break;
+    case "ignore":
+      if (q.status !== "new" && q.status !== "draft")
+        return conflict(
+          "Hanya pertanyaan yang belum disetujui yang bisa diabaikan.",
+        );
+      q.status = "ignored";
+      break;
+    case "restore":
+      if (q.status !== "ignored")
+        return conflict("Pertanyaan ini tidak sedang diabaikan.");
+      q.status = q.draft_answer ? "draft" : "new";
+      break;
+    case "deactivate":
+      if (!q.is_active) return conflict("Jawaban ini sudah tidak dipakai AI.");
+      q.is_active = false;
+      break;
+    default:
+      return missing();
+  }
+  return Response.json(q);
+}
+
+async function upload(world: World, req: Request, previous?: StoreDocument) {
   const form = await req.formData().catch(() => null);
   if (!form) return invalid();
   if (form.get("is_fictional") !== "true")
@@ -346,23 +522,53 @@ async function upload(world: World, req: Request) {
       "Nyatakan dulu bahwa isi dokumen ini fiktif.",
     );
   const file = form.get("file");
-  const type = form.get("type");
+  const type = previous?.type ?? form.get("type");
   if (!(file instanceof File)) return invalid();
-  if (file.name.includes("rusak"))
-    return error(422, "invalid_document", "Baris 3: harga harus berupa angka.");
   if (type !== "catalog" && type !== "faq" && type !== "policy")
     return invalid();
-  const doc = document(
-    type,
-    file.name.replace(/\.[^.]+$/, ""),
-    file.name,
-    "processing",
-    Date.now(),
-  );
-  world.documents.unshift(doc);
+  const catalog = type === "catalog";
+  if (!(catalog ? /\.csv$/i : /\.(md|txt)$/i).test(file.name))
+    return error(
+      422,
+      "invalid_document",
+      catalog
+        ? "Format dokumen harus .csv."
+        : "Format dokumen harus .md atau .txt.",
+    );
+  if (file.name.includes("rusak"))
+    return error(
+      422,
+      "invalid_document",
+      catalog
+        ? "Baris 3: nilai wajib harga kosong."
+        : "Gunakan # untuk judul dan ## untuk setiap bagian.",
+    );
+  if (previous?.status === "processing") return processing();
+  const doc =
+    previous ??
+    document(
+      type,
+      file.name.replace(/\.[^.]+$/, ""),
+      file.name,
+      "processing",
+      Date.now(),
+    );
+  if (previous) {
+    doc.version_no++;
+    doc.filename = file.name;
+    doc.created_at = iso(Date.now());
+    doc.status = "processing";
+    doc.error_message = null;
+  } else world.documents.unshift(doc);
   setTimeout(() => {
-    doc.status = "active";
-    doc.is_active = true;
+    if (file.name.includes("gagal")) {
+      doc.status = "failed";
+      doc.error_message = failed;
+    } else {
+      doc.status = "active";
+      doc.is_active = true;
+      doc.active_version_no = doc.version_no;
+    }
     emit(world, "document.status_changed", doc);
   }, 1500);
   return Response.json(doc, { status: 202 });
@@ -393,10 +599,22 @@ async function mock(
       world.expired = true;
       disconnect(world);
       break;
-    case "/mock/handoff": {
-      const created = handoff("complaint", await req.text(), Date.now());
+    case "/mock/handoff":
+    case "/mock/question": {
+      const reason = pathname === "/mock/question" ? "not_found" : "complaint";
+      const created = handoff(reason, await req.text(), Date.now());
       world.handoffs.push(created);
       emit(world, "handoff.created", item(created), created);
+      if (reason === "not_found") {
+        const q = question(created);
+        world.questions.unshift(q);
+        emit(
+          world,
+          "failed_question.created",
+          { failed_question_id: q.id, handoff_id: created.id, reason },
+          created,
+        );
+      }
       break;
     }
     case "/mock/message":
@@ -469,6 +687,41 @@ Bun.serve<World>({
     if (route === "/documents") {
       if (get) return page(world.documents, url.searchParams);
       if (post) return upload(world, req);
+    }
+    const doc = route.match(/^\/documents\/([^/]+)\/(versions|deactivate)$/);
+    if (post && doc) {
+      const row = world.documents.find((d) => d.id === doc[1]);
+      if (!row) return error(404, "not_found", "Dokumen tidak ditemukan.");
+      if (doc[2] === "versions") return upload(world, req, row);
+      if (row.status === "processing") return processing();
+      if (!row.is_active)
+        return conflict("Dokumen ini sudah tidak dipakai AI.");
+      row.is_active = false;
+      row.active_version_no = null;
+      return Response.json(row);
+    }
+    if (get && route === "/failed-questions") {
+      const status = url.searchParams.get("status") ?? "new";
+      if (!["new", "draft", "approved", "ignored"].includes(status))
+        return error(
+          422,
+          "validation_error",
+          "Isi permintaan tidak sesuai: status.",
+        );
+      const rows = world.questions.filter((q) => q.status === status);
+      rows.sort((a, b) => b.created_at.localeCompare(a.created_at));
+      return page(rows, url.searchParams, 20);
+    }
+    const target = route.match(/^\/failed-questions\/([^/]+)(?:\/([^/]+))?$/);
+    if (target) {
+      const q = world.questions.find((row) => row.id === target[1]);
+      if (!q) return error(404, "not_found", "Pertanyaan tidak ditemukan.");
+      const action = target[2];
+      if (get && !action) return Response.json(q);
+      if (req.method === "PUT" && action === "draft")
+        return saveDraft(q, await req.json().catch(() => null));
+      if (post && action)
+        return changeQuestion(q, action, await req.json().catch(() => null));
     }
     if (get && route === "/handoffs") return queue(world, url.searchParams);
     const match = route.match(/^\/handoffs\/([^/]+)(?:\/(messages|resolve))?$/);

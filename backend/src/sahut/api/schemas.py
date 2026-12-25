@@ -10,6 +10,7 @@ from ..models import DocumentType, Reason
 type ConversationStatus = Literal[
     "ai_active", "waiting_admin", "admin_active", "resolved"
 ]
+type QuestionStatus = Literal["new", "draft", "approved", "ignored"]
 UtcDatetime = Annotated[datetime, AfterValidator(lambda value: value.astimezone(UTC))]
 
 
@@ -82,6 +83,8 @@ class DocumentOut(BaseModel):
     version_no: int
     status: Literal["processing", "active", "replaced", "failed"]
     error_message: str | None
+    # Versi yang sedang dipakai AI. Bisa lebih lama dari versi terakhir di atas.
+    active_version_no: int | None
     created_at: UtcDatetime
 
 
@@ -122,6 +125,32 @@ class ResolvedHandoff(BaseModel):
     id: UUID
     status: Literal["resolved"]
     resolved_at: UtcDatetime
+
+
+class QuestionOut(BaseModel):
+    id: UUID
+    status: QuestionStatus
+    # Pesan asli pelanggan. Tidak ikut berubah saat pertanyaannya diperjelas.
+    customer_message: str
+    handoff_id: UUID | None
+    reason: Reason | None
+    # Pertanyaan dan jawaban dari admin.
+    question: str | None
+    draft_answer: str | None
+    approved_answer: str | None
+    is_active: bool
+    created_at: UtcDatetime
+    approved_at: UtcDatetime | None
+
+
+class QuestionList(BaseModel):
+    items: list[QuestionOut]
+    next_cursor: str | None
+
+
+class DraftIn(BaseModel):
+    question: InputText = Field(max_length=4000)
+    answer: InputText = Field(max_length=4000)
 
 
 class SocketAuth(BaseModel):

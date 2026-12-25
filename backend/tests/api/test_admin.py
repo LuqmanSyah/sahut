@@ -1,18 +1,28 @@
+import time
+from typing import Any
+from uuid import uuid4
+
 import pytest
 from encoders import FakeEncoder
 from fastapi.testclient import TestClient
+from httpx2 import Response
+
+from sahut.embedding import Vectors
 
 from .conftest import (
     ADMIN_ORIGIN,
     API,
     EMAIL,
+    FakeLlm,
     MakeClient,
     Store,
     add_admin,
     eventually,
     login,
+    start,
     upload,
     upload_and_wait,
+    wait_messages,
 )
 
 ORIGIN = {"Origin": ADMIN_ORIGIN}
@@ -167,3 +177,151 @@ def test_document_pages(admin: TestClient) -> None:
         params["cursor"] = page["next_cursor"]
     assert seen == ids
     assert admin.get(f"{API}/admin/documents?limit=51").status_code == 422
+
+
+DOCUMENTS = f"{API}/admin/documents"
+REPLACEMENT = b"# FAQ Baru\n\n## Bisa COD?\nSekarang menerima COD.\n"
+CHUNKS = (
+    "SELECT v.version_no, v.status, c.is_active FROM knowledge_chunks c "
+    "JOIN document_versions v ON c.document_version_id = v.id ORDER BY v.version_no"
+)
+
+
+@pytest.fixture
+def document(admin: TestClient, db: Store) -> str:
+    upload_and_wait(admin, db)
+    (item,) = admin.get(DOCUMENTS).json()["items"]
+    return f"{DOCUMENTS}/{item['id']}"
+
+
+def replace(
+    client: TestClient,
+    document: str,
+    raw: bytes = REPLACEMENT,
+    name: str = "baru.md",
+    fictional: str | None = "true",
+    origin: str = ADMIN_ORIGIN,
+) -> Response:
+    return client.post(
+        f"{document}/versions",
+        files={"file": (name, raw)},
+        data={"is_fictional": fictional} if fictional is not None else {},
+        headers={"Origin": origin},
+    )
+
+
+def wait_version(admin: TestClient, status: str) -> dict[str, Any]:
+    def finished() -> dict[str, Any]:
+        (item,) = admin.get(DOCUMENTS).json()["items"]
+        return dict(item) if item["status"] == status else {}
+
+    return eventually(finished)
+
+
+@pytest.fixture
+def slow_encoder(encoder: FakeEncoder, monkeypatch: pytest.MonkeyPatch) -> None:
+    encode = encoder.encode
+
+    def slow(texts: list[str], *, query: bool) -> Vectors:
+        time.sleep(0.2)
+        return encode(texts, query=query)
+
+    monkeypatch.setattr(encoder, "encode", slow)
+
+
+def test_replacement_switches_active_version(
+    admin: TestClient, document: str, db: Store, slow_encoder: None
+) -> None:
+    response = replace(admin, document)
+    assert response.status_code == 202
+    pending = response.json()
+    assert pending["version_no"] == 2 and pending["status"] == "processing"
+    assert pending["active_version_no"] == 1 and pending["is_active"] is True
+    assert db.run(CHUNKS) == [(1, "active", True)] * 2
+    item = wait_version(admin, "active")
+    assert item["title"] == "FAQ Baru" and item["active_version_no"] == 2
+    assert db.run(CHUNKS) == [(1, "replaced", False)] * 2 + [(2, "active", True)]
+
+
+def test_failed_replacement_preserves_active_version(
+    admin: TestClient, document: str, db: Store, encoder: FakeEncoder
+) -> None:
+    encoder.error = RuntimeError("rahasia")
+    assert replace(admin, document).status_code == 202
+    failed = wait_version(admin, "failed")
+    assert failed["version_no"] == 2 and failed["error_message"]
+    assert failed["is_active"] is True and failed["active_version_no"] == 1
+    assert db.run(CHUNKS) == [(1, "active", True)] * 2
+    encoder.error = None
+    assert replace(admin, document).json()["version_no"] == 3
+    assert wait_version(admin, "active")["active_version_no"] == 3
+
+
+@pytest.mark.parametrize(
+    ("raw", "name", "fictional"),
+    [
+        (b"tanpa judul", "baru.md", "true"),
+        (CSV.encode(), "k.csv", "true"),
+        (REPLACEMENT, "baru.md", None),
+        (REPLACEMENT, "baru.md", "false"),
+    ],
+)
+def test_invalid_replacement_creates_no_version(
+    admin: TestClient,
+    document: str,
+    db: Store,
+    raw: bytes,
+    name: str,
+    fictional: str | None,
+) -> None:
+    assert replace(admin, document, raw, name, fictional).status_code == 422
+    assert db.run("SELECT version_no FROM document_versions") == [(1,)]
+
+
+def test_processing_blocks_document_changes(
+    admin: TestClient, document: str, slow_encoder: None
+) -> None:
+    assert replace(admin, document).status_code == 202
+    for response in (
+        replace(admin, document),
+        admin.post(f"{document}/deactivate", headers=ORIGIN),
+    ):
+        assert response.status_code == 409
+        assert response.json()["error"]["code"] == "invalid_state"
+    wait_version(admin, "active")
+
+
+def test_deactivated_document_is_unused_until_replaced(
+    admin: TestClient, document: str, db: Store, llm: FakeLlm
+) -> None:
+    path = f"{document}/deactivate"
+    item = admin.post(path, headers=ORIGIN).json()
+    assert item["is_active"] is False and item["active_version_no"] is None
+    assert db.run("SELECT 1 FROM knowledge_chunks WHERE is_active") == []
+    wait_messages(admin, start(admin).json()["token"], 2)
+    assert "Tidak menerima COD." not in llm.inputs[-1]
+    again = admin.post(path, headers=ORIGIN)
+    assert again.status_code == 409 and again.json()["error"]["code"] == "invalid_state"
+    assert replace(admin, document).status_code == 202
+    active = wait_version(admin, "active")
+    assert active["is_active"] is True and active["active_version_no"] == 2
+    wait_messages(admin, start(admin).json()["token"], 2)
+    assert "Sekarang menerima COD." in llm.inputs[-1]
+
+
+@pytest.mark.parametrize(
+    ("origin", "expected"),
+    [(ADMIN_ORIGIN, 401), ("https://toko.contoh", 403), (ADMIN_ORIGIN, 404)],
+)
+def test_document_changes_require_session_origin_and_existing_id(
+    client: TestClient, db: Store, origin: str, expected: int
+) -> None:
+    path = f"{DOCUMENTS}/{uuid4()}"
+    if expected != 401:
+        add_admin(db)
+        assert login(client).status_code == 200
+    assert replace(client, path, origin=origin).status_code == expected
+    assert (
+        client.post(f"{path}/deactivate", headers={"Origin": origin}).status_code
+        == expected
+    )

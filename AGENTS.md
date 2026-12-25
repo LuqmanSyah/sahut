@@ -11,9 +11,9 @@ Baca bagian PRD yang terkait sebelum mengerjakan tugas. Jika instruksi, BRD, dan
 
 | Folder | Isi | Status |
 |---|---|---|
-| `apps/dashboard` | Dashboard admin, React Router v8 | Ada. Halaman Tahap 5 belum dibuat |
+| `apps/dashboard` | Dashboard admin, React Router v8 | Ada |
 | `apps/widget` | Widget chat, React + Vite, satu file script, dan halaman toko demo | Ada |
-| `backend` | FastAPI, RAG, CLI, dan evaluasi | Ada. Endpoint Tahap 5 belum dibuat |
+| `backend` | FastAPI, RAG, CLI, dan evaluasi | Ada |
 | `docs` | BRD dan PRD | Ada |
 
 Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam subfolder.

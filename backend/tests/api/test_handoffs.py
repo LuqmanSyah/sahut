@@ -1,5 +1,6 @@
 import json
 import logging
+import time
 from base64 import urlsafe_b64encode
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
@@ -17,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sahut.api import handoffs
 from sahut.api.chat import read_messages
 from sahut.api.schemas import MessageOut
+from sahut.api.summaries import start_summary
 from sahut.llm import LlmError
 
 from .conftest import (
@@ -437,12 +439,160 @@ def test_pending_summary_allows_reply_and_resumes_after_restart(
         assert case["summary_status"] == "pending"
         assert case["messages"] == read(client, token).json()["messages"]
         assert reply(client, uid).status_code == 201
+        assert send(client, token, "Sudah dibantu").status_code == 202
         assert detail(client, uid)["summary_status"] == "pending"
     summarizer.delay = 0
     with make_client() as client:
         assert login(client).status_code == 200
         case = summary_result(client, uid)
         assert case["summary_status"] == "ready" and case["summary"] == summarizer.text
+        # Pesan setelah admin membalas tidak ikut diringkas (FR-25).
         assert json.loads(summarizer.inputs[-1])["messages"] == [
             {"sender": "customer", "body": HUMAN}
         ]
+
+
+def test_summary_refresh_groups_messages_after_a_pause(
+    make_client: MakeClient, db: Store, summarizer: FakeSummarizer
+) -> None:
+    add_admin(db)
+    with make_client(summary_refresh_seconds=0.6) as admin:
+        login(admin)
+        token, uid = handoff(admin)
+        previous = summary_result(admin, uid)["summary"]
+        summarizer.text = "Pelanggan mencari rok biru ukuran M."
+        messages = ["Cari rok", "Warna biru", "Ukuran M"]
+        for body in messages:
+            assert send(admin, token, body).status_code == 202
+            time.sleep(0.08)
+        time.sleep(0.1)
+        pending = detail(admin, uid)
+        assert pending["summary_status"] == "pending" and pending["summary"] == previous
+        assert len(summarizer.inputs) == 1
+        refreshed = summary_result(admin, uid)
+        assert (
+            refreshed["summary_status"] == "ready"
+            and refreshed["summary"] == summarizer.text
+        )
+        assert [m["body"] for m in json.loads(summarizer.inputs[-1])["messages"]] == [
+            HUMAN,
+            *messages,
+        ]
+        time.sleep(0.7)
+        assert len(summarizer.inputs) == 2
+
+
+def test_finished_summary_is_not_generated_again(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    _, uid = handoff(admin)
+    assert summary_result(admin, uid)["summary_status"] == "ready"
+    services = admin.app.state.services  # type: ignore[attr-defined]
+    # Halaman percakapan masih membaca "pending" tepat saat ringkasannya selesai.
+    assert admin.portal is not None
+    admin.portal.call(start_summary, services, UUID(uid))
+    eventually(lambda: not services.summary_due)
+    assert len(summarizer.inputs) == 1
+
+
+def test_message_while_waiting_for_a_turn_is_summarized_once(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    token, uid = handoff(admin)
+    summary_result(admin, uid)
+    lock = admin.app.state.services.summary_lock  # type: ignore[attr-defined]
+    assert admin.portal is not None
+    admin.portal.call(lock.acquire)  # Ringkasan percakapan lain sedang dibuat.
+    assert send(admin, token, "Cari rok").status_code == 202
+    time.sleep(0.2)
+    assert send(admin, token, "Ukuran M").status_code == 202
+    admin.portal.call(lock.release)
+    assert summary_result(admin, uid)["summary_status"] == "ready"
+    assert len(summarizer.inputs) == 2 and "Ukuran M" in summarizer.inputs[-1]
+
+
+def test_message_during_first_summary_is_included(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    summarizer.delay = 0.2
+    token, uid = handoff(admin)
+    eventually(lambda: summarizer.inputs)
+    assert send(admin, token, "Cari rok").status_code == 202
+    assert summary_result(admin, uid)["summary_status"] == "ready"
+    assert "Cari rok" in summarizer.inputs[-1]
+
+
+def test_messages_after_reply_leave_summary_unchanged(
+    admin: TestClient, summarizer: FakeSummarizer, llm: FakeLlm
+) -> None:
+    token, uid = handoff(admin)
+    previous = summary_result(admin, uid)["summary"]
+    assert reply(admin, uid).status_code == 201
+    assert send(admin, token, "Sudah dibantu").status_code == 202
+    time.sleep(0.15)
+    case = detail(admin, uid)
+    assert case["summary_status"] == "ready" and case["summary"] == previous
+    assert len(summarizer.inputs) == 1 and not llm.inputs
+
+
+def test_reply_cancels_pending_refresh(
+    make_client: MakeClient, db: Store, summarizer: FakeSummarizer
+) -> None:
+    add_admin(db)
+    with make_client(summary_refresh_seconds=0.6) as admin:
+        login(admin)
+        token, uid = handoff(admin)
+        previous = summary_result(admin, uid)["summary"]
+        assert send(admin, token, "Cari rok").status_code == 202
+        assert detail(admin, uid)["summary_status"] == "pending"
+        assert reply(admin, uid).status_code == 201
+        case = summary_result(admin, uid)
+        assert case["summary_status"] == "ready" and case["summary"] == previous
+        time.sleep(0.7)
+        assert len(summarizer.inputs) == 1
+
+
+def test_reply_preserves_summary_during_generation(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    token, uid = handoff(admin)
+    previous = summary_result(admin, uid)["summary"]
+    summarizer.text = "Pelanggan mencari rok."
+    summarizer.delay = 0.3
+    assert send(admin, token, "Cari rok").status_code == 202
+    eventually(lambda: len(summarizer.inputs) == 2)
+    assert reply(admin, uid).status_code == 201
+    assert summary_result(admin, uid)["summary"] == previous
+
+
+def test_failed_refresh_uses_latest_message(
+    admin: TestClient, summarizer: FakeSummarizer
+) -> None:
+    token, uid = handoff(admin)
+    assert summary_result(admin, uid)["summary_status"] == "ready"
+    summarizer.error = LlmError("server_error", 2)
+    assert send(admin, token, "Cari rok").status_code == 202
+    case = summary_result(admin, uid)
+    assert case["summary_status"] == "fallback" and case["summary"] is None
+    assert case["customer_message"] == "Cari rok"
+
+
+def test_pending_refresh_resumes_on_startup(
+    make_client: MakeClient, db: Store, summarizer: FakeSummarizer
+) -> None:
+    add_admin(db)
+    with make_client(summary_refresh_seconds=30) as admin:
+        login(admin)
+        token, uid = handoff(admin)
+        summary_result(admin, uid)
+        assert send(admin, token, "Cari rok").status_code == 202
+        assert detail(admin, uid)["summary_status"] == "pending"
+    assert len(summarizer.inputs) == 1
+    summarizer.text = "Pelanggan mencari rok."
+    with make_client() as admin:
+        eventually(
+            lambda: db.run("SELECT 1 FROM handoffs WHERE summary_status = 'ready'")
+        )
+        assert "Cari rok" in summarizer.inputs[-1]
+        login(admin)
+        assert detail(admin, uid)["summary"] == summarizer.text
