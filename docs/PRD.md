@@ -865,7 +865,11 @@ Daftar memakai pagination dengan parameter `cursor` dan `limit` (maksimal 50). E
   "reason": "complaint",
   "summary": "Pelanggan menerima Kemeja Linen Sore dengan jahitan sobek dan meminta penggantian.",
   "summary_status": "ready",
+  "customer_message": "Yang kemarin saya terima jahitannya sobek, saya mau komplain.",
+  "needs_reply": true,
+  "waiting_since": "2026-12-22T14:10:00Z",
   "created_at": "2026-12-22T14:10:00Z",
+  "resolved_at": null,
   "messages": [
     {
       "seq": 2,
@@ -884,6 +888,18 @@ Daftar memakai pagination dengan parameter `cursor` dan `limit` (maksimal 50). E
   ]
 }
 ```
+
+Item di `GET /admin/handoffs` memuat field yang sama, kecuali `messages`. `customer_message` adalah pesan terakhir pelanggan, yang dikutip jika ringkasannya gagal. `waiting_since` kosong jika pesan terakhir pelanggan sudah dibalas.
+
+**`POST /admin/handoffs/{id}/messages`** memakai body yang sama dengan pesan widget dan membalas `201` dengan objek `message`. Balasan maksimal 2.000 karakter.
+
+**`POST /admin/handoffs/{id}/resolve`**
+
+```json
+{ "last_seq": 3 }
+```
+
+`last_seq` adalah urutan pesan terakhir yang sudah dilihat admin. Jika pelanggan sudah mengirim pesan setelahnya, server membalas `409` agar pesan itu tidak terlewat.
 
 **`PUT /admin/failed-questions/{id}/draft`**
 
@@ -925,6 +941,7 @@ Daftar memakai pagination dengan parameter `cursor` dan `limit` (maksimal 50). E
 | `413` | `file_too_large` | Dokumen melebihi 2 MB |
 | `422` | `validation_error`, `message_too_long`, `invalid_document` | Isi permintaan tidak sesuai |
 | `429` | `rate_limited` | Batas pemakaian terlampaui |
+| `500` | `internal_error` | Kesalahan di server. Rinciannya hanya dicatat di log |
 
 Kegagalan Gemini tidak dikirim sebagai kesalahan HTTP. Pelanggan menerimanya sebagai pengalihan biasa (FR-20).
 
@@ -1218,10 +1235,10 @@ Setiap tahap bisa dijalankan dan didemokan sendiri. Sesuai BRD, semua Must disel
 
 **Selesai jika:**
 
-- [ ] Alur demo berjalan tanpa memuat ulang halaman.
-- [ ] Pelanggan yang menutup lalu membuka lagi halaman tetap melihat balasan admin.
-- [ ] Admin tetap bisa bekerja saat ringkasan gagal dibuat.
-- [ ] State memuat, kosong, dan error untuk halaman yang sudah ada bisa ditunjukkan.
+- [x] Alur demo berjalan tanpa memuat ulang halaman.
+- [x] Pelanggan yang menutup lalu membuka lagi halaman tetap melihat balasan admin.
+- [x] Admin tetap bisa bekerja saat ringkasan gagal dibuat.
+- [x] State memuat, kosong, dan error untuk halaman yang sudah ada bisa ditunjukkan.
 
 ### Tahap 5: Pertanyaan yang gagal dijawab
 
@@ -1269,7 +1286,7 @@ Risiko bisnis ada di BRD bagian 9. Tingkatnya adalah penilaian awal.
 | RT-05 | Model Gemini berubah atau dihentikan sehingga kualitasnya bergeser. | Sedang | Sedang | Nama model ada di `.env`. Jalankan set pengembangan setiap kali model diganti. |
 | RT-06 | Prompt injection lolos dari perlindungan. | Sedang | Tinggi | Perlindungan berlapis di 3.2. LLM tidak punya akses untuk menjalankan aksi. |
 | RT-07 | Memori VPS tidak cukup untuk model embedding, API, dan PostgreSQL. | Sedang | Tinggi | Sudah diukur di Tahap 2: API beserta model memakai sekitar 1,1 GB dengan puncak 1,3 GB saat menyala, dan PostgreSQL sekitar 150 MB. Pilih server dengan memori minimal 2 GB, lebih aman 4 GB. Rinciannya ada di [README backend](../backend/README.md#pemakaian-memori). |
-| RT-08 | Build React Router v8 bermasalah di Bun. Dokumentasi resminya mensyaratkan Node 22.22 ke atas dan tidak menyebut Bun. | Rendah | Sedang | Coba build kosong di awal Tahap 4, sebelum membuat halaman. |
+| RT-08 | Build React Router v8 bermasalah di Bun. Dokumentasi resminya mensyaratkan Node 22.22 ke atas dan tidak menyebut Bun. | Rendah | Sedang | Sudah dicoba di awal Tahap 4: build, dev server, dan typecheck berjalan di Bun 1.4.2. |
 | RT-09 | Jawaban admin yang baru bertentangan dengan dokumen lama. | Sedang | Sedang | AI mengalihkan saat sumber bertentangan. Admin memperbarui dokumennya lewat FR-22. |
 | RT-10 | Pengunjung demo memenuhi antrean admin dengan pesan iseng. | Sedang | Sedang | Batasi percakapan dan pesan per IP. Admin bisa langsung menandai selesai. |
 
@@ -1312,6 +1329,17 @@ Rincian berikut diputuskan setelah Tahap 3, pada 23 Desember 2026.
 | ID | Pertanyaan | Keputusan |
 |---|---|---|
 | Q-19 | Bagaimana AI menjawab pertanyaan tentang semua produk, padahal hanya 6 potongan yang dikirim? | Setiap katalog mendapat satu potongan berisi daftar nama produk, paling banyak 20 nama. Daftar yang lebih panjang tidak dipecah, karena beberapa potongan daftar akan memenuhi 6 besar. Daftar 400 token juga tidak dipakai, karena peringkatnya turun saat produknya banyak. |
+
+Rincian berikut diputuskan saat Tahap 4, pada 25 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-20 | Sejak kapan lama menunggu di antrean dihitung? | Sejak percakapan dialihkan. Setelah admin membalas, dihitung dari pesan pelanggan pertama yang belum dibalas. |
+| Q-21 | Bagaimana jika pelanggan mengirim pesan tepat saat admin menandai selesai? | Server menolak dengan `409`, lalu dashboard menampilkan pesan barunya. |
+| Q-22 | Pesan mana yang dipakai untuk ringkasan? | Paling banyak 7 pesan terakhir dari pelanggan dan AI sejak pengalihan sebelumnya selesai. Balasan admin tidak dikirim ke Gemini. Ringkasan dibuat satu per satu agar pengalihan beruntun tidak melewati batas per menit. |
+| Q-23 | Apakah pola data pribadi di balasan admin juga disamarkan? | Ya, dengan aturan yang sama seperti pesan pelanggan. |
+| Q-24 | Di mana balasan yang belum terkirim disimpan? | Di `sessionStorage` tab itu, sehingga tetap ada setelah sesi habis atau halaman dimuat ulang. Dihapus saat admin keluar. |
+| Q-25 | Bagaimana dashboard mengikuti perubahan? | Event WebSocket hanya menandai bahwa ada yang berubah. Datanya selalu dimuat ulang lewat REST, sehingga event yang terlewat tidak membuat tampilan keliru. |
 
 Yang masih terbuka:
 
