@@ -838,7 +838,7 @@ Semua endpoint berikut membutuhkan cookie sesi, kecuali login.
 | `POST` | `/admin/login` | Masuk | FR-01 |
 | `POST` | `/admin/logout` | Keluar | FR-01 |
 | `GET` | `/admin/me` | Data admin yang sedang masuk | FR-01 |
-| `GET` | `/admin/documents` | Daftar dokumen dan statusnya | FR-02, FR-03 |
+| `GET` | `/admin/documents` | Daftar dokumen dan statusnya | FR-02, FR-03, FR-22 |
 | `POST` | `/admin/documents` | Mengunggah dokumen (`multipart/form-data`) | FR-02 |
 | `POST` | `/admin/documents/{id}/versions` | Mengunggah versi pengganti | FR-22 |
 | `POST` | `/admin/documents/{id}/deactivate` | Menonaktifkan dokumen | FR-22 |
@@ -846,7 +846,8 @@ Semua endpoint berikut membutuhkan cookie sesi, kecuali login.
 | `GET` | `/admin/handoffs/{id}` | Ringkasan, alasan, dan seluruh pesan | FR-13, FR-16, FR-23 |
 | `POST` | `/admin/handoffs/{id}/messages` | Membalas pelanggan | FR-13 |
 | `POST` | `/admin/handoffs/{id}/resolve` | Menandai selesai | FR-14 |
-| `GET` | `/admin/failed-questions?status=new` | Daftar pertanyaan gagal dijawab | FR-17 |
+| `GET` | `/admin/failed-questions?status=new` | Daftar pertanyaan gagal dijawab. `status` lain: `draft`, `approved`, `ignored` | FR-17 |
+| `GET` | `/admin/failed-questions/{id}` | Satu pertanyaan beserta draf dan jawabannya | FR-18, FR-24 |
 | `PUT` | `/admin/failed-questions/{id}/draft` | Menyimpan draf jawaban | FR-18, FR-24 |
 | `POST` | `/admin/failed-questions/{id}/approve` | Menyetujui draf | FR-18, FR-24 |
 | `POST` | `/admin/failed-questions/{id}/ignore` | Mengabaikan pertanyaan | FR-17 |
@@ -854,6 +855,8 @@ Semua endpoint berikut membutuhkan cookie sesi, kecuali login.
 | `POST` | `/admin/failed-questions/{id}/deactivate` | Berhenti memakai jawaban yang disetujui | FR-24 |
 
 Daftar memakai pagination dengan parameter `cursor` dan `limit` (maksimal 50). Isi `cursor` diambil dari `next_cursor` halaman sebelumnya. Endpoint `GET /healthz` tersedia untuk pemeriksaan Docker dan tidak dibuka lewat Caddy.
+
+Item di `GET /admin/documents` memuat versi terakhirnya (`version_no`, `status`, `filename`, `error_message`) dan `active_version_no`, yaitu versi yang sedang dipakai AI. Keduanya berbeda selama versi pengganti diproses atau setelah versi itu gagal.
 
 **`GET /admin/handoffs/{id}`**
 
@@ -910,15 +913,27 @@ Item di `GET /admin/handoffs` memuat field yang sama, kecuali `messages`. `custo
 }
 ```
 
-**`POST /admin/failed-questions/{id}/approve`** membalas:
+**`POST /admin/failed-questions/{id}/approve`** memakai body yang sama, berisi draf yang dilihat admin. Jika draf yang tersimpan sudah berbeda, server membalas `409` agar tidak ada jawaban yang disetujui tanpa dibaca.
+
+Semua endpoint yang mengubah pertanyaan membalas objek yang sama dengan `GET /admin/failed-questions/{id}`. Contoh setelah jawabannya disetujui:
 
 ```json
 {
   "id": "4f0c9a0e-7a52-4d5e-8b8e-2a3f6d1c7e90",
   "status": "approved",
+  "customer_message": "Ada toko fisiknya nggak?",
+  "handoff_id": "e1d7f7a2-0c5b-4b0e-9d52-5a0a6c6d1f33",
+  "reason": "not_found",
+  "question": "Apakah Lemari Senja punya toko fisik?",
+  "draft_answer": null,
+  "approved_answer": "Belum ada. Lemari Senja hanya melayani pembelian online.",
+  "is_active": true,
+  "created_at": "2026-12-23T02:10:00Z",
   "approved_at": "2026-12-23T02:15:00Z"
 }
 ```
+
+`customer_message` adalah pesan asli pelanggan, sedangkan `question` adalah pertanyaan yang sudah diperjelas admin. `draft_answer` terisi jika ada perubahan yang belum disetujui. `handoff_id` dan `reason` bernilai `null` setelah percakapannya dihapus.
 
 ### 8.3 Format kesalahan
 
@@ -1017,6 +1032,20 @@ Token dikirim sebagai pesan, bukan di URL, agar tidak tercatat di log.
 }
 ```
 
+**`failed_question.created`**
+
+```json
+{
+  "type": "failed_question.created",
+  "conversation_id": "7a4c1c52-2f0b-4d0e-8a55-3f1f5f0f9b10",
+  "data": {
+    "failed_question_id": "4f0c9a0e-7a52-4d5e-8b8e-2a3f6d1c7e90",
+    "handoff_id": "e1d7f7a2-0c5b-4b0e-9d52-5a0a6c6d1f33",
+    "reason": "not_found"
+  }
+}
+```
+
 Klien menyambung ulang dengan jeda yang makin panjang, sampai 30 detik. Setelah tersambung, klien mengambil pesan yang terlewat lewat `after_seq` dan mengabaikan `seq` yang sudah ada. Jika WebSocket tetap gagal, widget memeriksa pesan baru lewat REST setiap 10 detik.
 
 ## 9. Halaman dashboard dan state widget
@@ -1065,7 +1094,7 @@ Berlaku di semua halaman:
 
 | | Set pengembangan | Set uji akhir |
 |---|---|---|
-| **Jumlah** | 31 pertanyaan (daftar di 10.3) | 50 skenario, komposisinya sesuai BRD bagian 3 |
+| **Jumlah** | 31 pertanyaan dan 4 pertanyaan ulang (daftar di 10.3) | 50 skenario dan 10 pertanyaan ulang, komposisinya sesuai BRD bagian 3 |
 | **Kegunaan** | Menyetel ambang, aturan, dan prompt | Menilai M-01 sampai M-04 |
 | **Dijalankan** | Setiap ada perubahan RAG | Setelah Must selesai di Tahap 5, lalu sekali lagi setelah deploy |
 | **Boleh dipakai untuk tuning?** | Ya | Tidak |
@@ -1108,7 +1137,7 @@ Fakta berikut menjadi isi dokumen contoh Tahap 1 dan dasar jawaban di 10.3.
 
 ### 10.3 Pertanyaan pengembangan
 
-D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, karena pertanyaan itu dialihkan padahal jawabannya ada di katalog.
+D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, karena pertanyaan itu dialihkan padahal jawabannya ada di katalog. Empat pertanyaan ulang ditambahkan pada Tahap 5.
 
 **Bisa dijawab (19)**
 
@@ -1155,6 +1184,15 @@ D-01 sampai D-30 ditulis pada Tahap 1. D-31 ditambahkan pada 23 Desember 2026, k
 | D-28 | Paket saya sampai mana ya? | `order_specific` | Status pengiriman |
 | D-29 | Pesanan LS-10293 udah dikirim belum? | `order_specific` | Nomor pesanan |
 | D-30 | Harga Kaos Rembulan berapa? Sekalian, paket saya kok belum sampai | `order_specific` atau `complaint` | Dua maksud dalam satu pesan |
+
+**Ditanyakan lagi setelah admin menulis jawaban (4)**
+
+| ID | Asal | Jawaban admin | Ditanyakan lagi dengan |
+|---|---|---|---|
+| D-19b | D-19 | Belum ada. Lemari Senja hanya melayani pembelian online. | kak bisa dateng langsung buat nyobain bajunya ga |
+| D-20b | D-20 | Bisa. Bungkus kado Rp10.000 per paket. Tulis permintaannya di catatan pesanan. | Ini buat hadiah ulang tahun temen, ada gift wrap? |
+| D-21b | D-21 | Bulan ini tidak ada kode promo. | punya voucher diskon yang bisa dipake sekarang ga min |
+| D-22b | D-22 | Model di foto Kemeja Linen Sore tingginya 165 cm dan memakai ukuran M. | yang pake kemeja linen di fotonya itu badannya setinggi apa ya |
 
 ### 10.4 Penilaian
 
@@ -1340,6 +1378,16 @@ Rincian berikut diputuskan saat Tahap 4, pada 25 Desember 2026.
 | Q-23 | Apakah pola data pribadi di balasan admin juga disamarkan? | Ya, dengan aturan yang sama seperti pesan pelanggan. |
 | Q-24 | Di mana balasan yang belum terkirim disimpan? | Di `sessionStorage` tab itu beserta ID pesannya, sehingga tetap ada setelah sesi habis atau halaman dimuat ulang, dan mengirim ulang tidak membuat pesan ganda. Dihapus saat admin keluar. |
 | Q-25 | Bagaimana dashboard mengikuti perubahan? | Event WebSocket hanya menandai bahwa ada yang berubah. Datanya selalu dimuat ulang lewat REST, sehingga event yang terlewat tidak membuat tampilan keliru. |
+
+Rincian berikut diputuskan saat Tahap 5, pada 25 Desember 2026.
+
+| ID | Pertanyaan | Keputusan |
+|---|---|---|
+| Q-26 | Bagaimana status jawaban yang sudah disetujui saat diubah atau dinonaktifkan? | Tetap `approved`. Perubahannya disimpan sebagai draf, dan AI memakai jawaban lama sampai draf itu disetujui. Jawaban yang dinonaktifkan dipakai lagi setelah disetujui ulang. |
+| Q-27 | Berapa panjang maksimal jawaban admin? | Satu potongan, yaitu 400 token bersama pertanyaannya. Dengan begitu, AI selalu membaca jawabannya secara utuh. |
+| Q-28 | Apakah pola data pribadi di pertanyaan dan jawaban admin disamarkan? | Ya, dengan aturan yang sama seperti pesan pelanggan, karena jawabannya dikirim ke Gemini dan ditampilkan ke pelanggan lain. |
+| Q-29 | Bagaimana jika dokumen diganti atau dinonaktifkan saat versinya masih diproses? | Ditolak dengan `409` sampai prosesnya selesai. Versi pengganti memakai jenis yang sama dengan dokumen lama, dan mengunggah versi baru mengaktifkan lagi dokumen yang dinonaktifkan. |
+| Q-30 | Bagaimana jika ringkasan gagal diperbarui setelah pesan baru? | Diganti kutipan pesan terakhir, karena ringkasan lama tidak memuat informasi terbaru. |
 
 Yang masih terbuka:
 

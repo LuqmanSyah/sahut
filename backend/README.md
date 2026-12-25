@@ -22,6 +22,12 @@ Buka <http://localhost:8000/docs> dengan alamat `localhost`, bukan `127.0.0.1`, 
 5. Klik **Authorize**, tempel token, lalu lihat jawabannya di `GET /widget/conversation`.
 6. `POST /widget/conversation/messages` dengan "Paket saya sampai mana ya?". Percakapan dialihkan dan statusnya menjadi `waiting_admin`.
 
+Untuk mencoba jawaban admin (Tahap 5):
+
+1. Tanyakan sesuatu yang tidak ada di dokumen, misalnya "Ada toko fisiknya nggak?". Percakapan dialihkan, dan pertanyaannya muncul di `GET /admin/failed-questions`.
+2. `PUT /admin/failed-questions/{id}/draft` dengan pertanyaan dan jawabannya. AI belum memakainya.
+3. `POST /admin/failed-questions/{id}/approve` dengan isi draf yang sama, lalu tanyakan lagi dari percakapan baru. Sumber jawabannya "Jawaban admin".
+
 Halaman `/docs` tidak bisa menampilkan WebSocket. Event `/ws/widget` dan `/ws/admin` diuji di `tests/api/test_ws.py`.
 
 ### Batas harian Gemini
@@ -57,7 +63,7 @@ Ketik `/keluar` untuk mengakhiri sesi interaktif. Setelah pengalihan, sesi dimul
 
 `ask` mencari di memori sehingga tidak membutuhkan database. `calibrate` dan `eval` mencari dengan pgvector. Keduanya memuat ulang `data/documents/` ke database terpisah, `sahut_eval`, sehingga dokumen yang diunggah lewat API tidak memengaruhi hasil. Tambahkan `--search memory` untuk membandingkan dengan pencarian di memori.
 
-Kalibrasi mengukur pencarian pada 31 kasus dev tanpa Gemini. Model E5 memakai cache Hugging Face terlebih dahulu. Untuk bekerja tanpa jaringan, siapkan kedua berkas ONNX dan tokenizer di cache lalu atur `HF_HUB_OFFLINE=1`. Perintah `ask` dan `eval` membutuhkan akses Gemini.
+Kalibrasi mengukur pencarian pada 31 pertanyaan dev tanpa Gemini. Model E5 memakai cache Hugging Face terlebih dahulu. Untuk bekerja tanpa jaringan, siapkan kedua berkas ONNX dan tokenizer di cache lalu atur `HF_HUB_OFFLINE=1`. Perintah `ask` dan `eval` membutuhkan akses Gemini.
 
 ## Evaluasi
 
@@ -69,6 +75,8 @@ uv run sahut report --run-id dev-01
 ```
 
 Di `evals/reports/dev-01/`, progres tersimpan di `results.json`. Isi kolom `benar` dan `mengarang` di `review.csv` dengan `y` atau `n`, lalu jalankan `report` untuk memperbarui `report.md`. Satu penilaian berlaku untuk jawaban identik pada kasus yang sama. Cek otomatis tidak menentukan kebenaran jawaban.
+
+Setelah semua pertanyaan selesai, evaluasi menyetujui jawaban admin dari set uji lalu menanyakannya lagi dengan kalimat berbeda (M-04). Bagian ini dilewati jika memakai `--search memory`, karena jawaban admin hanya ada di database.
 
 Ulangi perintah evaluasi yang sama untuk melanjutkan setelah kuota harian pulih (kode keluar 3) atau gangguan layanan teratasi (kode 4). Gunakan ID baru jika konfigurasi, prompt, dokumen, atau set uji berubah. Set akhir terkunci tanpa `--allow-final` dan hanya dipakai pada tahap yang ditetapkan PRD.
 
