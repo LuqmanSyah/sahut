@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     widget_origins: Annotated[list[str], NoDecode] = ["http://localhost:8000"]
     admin_origins: Annotated[list[str], NoDecode] = ["http://localhost:8000"]
     session_hours: int = Field(default=12, gt=0)
+    # Umur percakapan sejak pesan terakhirnya sebelum dihapus (NF-18).
+    retention_days: int = Field(default=30, gt=0)
     login_max_failures: int = Field(default=5, gt=0)
     login_window_minutes: int = Field(default=15, gt=0)
 
