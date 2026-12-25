@@ -5,6 +5,8 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from encoders import FakeEncoder
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from sahut.config import EVALS, Settings
 from sahut.evaluation import (
@@ -21,7 +23,9 @@ from sahut.evaluation import (
     report,
     run_directory,
     save,
+    teach,
 )
+from sahut.knowledge import PgIndex
 from sahut.llm import LlmError, LlmResult
 from sahut.models import LlmOutput, RetrievedChunk
 from sahut.pipeline import Pipeline
@@ -39,6 +43,7 @@ def run(settings: Settings, tmp_path: Path) -> Run:
         dataset.cases[19],
         dataset.cases[20],
     ]
+    dataset.learning_cases = []
     return prepare_run(
         tmp_path, settings, dataset.model_dump_json().encode(), None, "Ambang uji"
     )
@@ -242,3 +247,102 @@ def test_calibration(tmp_path: Path, index: Mock, chunk: RetrievedChunk) -> None
     assert len(output["cases"]) == 31 and output["total_answered"] == 19
     assert output["summary"]["handoff"]["median"] == chunk.score
     assert output["cases"][6]["ranks"] == [1]
+
+
+LEARNING = {
+    "id": "D-20b",
+    "failed_question_id": "D-20",
+    "admin_answer": "Bisa, Rp10.000 per paket.",
+    "question": "Ada gift wrap?",
+    "expected_answer": "Ada, Rp10.000 per paket.",
+    "keywords": [["10.000"]],
+}
+
+
+def with_learning(run: Run, settings: Settings, directory: Path) -> Run:
+    dataset = Dataset.model_validate(
+        run.dataset.model_dump() | {"learning_cases": [LEARNING]}
+    )
+    data = dataset.model_dump_json().encode()
+    return prepare_run(directory, settings, data, None, "Ambang uji", search="pgvector")
+
+
+def test_learning_starts_after_all_cases(
+    tmp_path: Path, run: Run, settings: Settings, index: Mock, chunk: RetrievedChunk
+) -> None:
+    run = with_learning(run, settings, tmp_path)
+    run.attempts = 2
+    fake = Mock()
+    fake.generate = AsyncMock(
+        side_effect=[response()] * 3 + [LlmError("timeout", 2)] + [response()] * 4
+    )
+    pipeline = Pipeline(settings, index, fake)
+    prepare = AsyncMock()
+    # Kasus utama belum lengkap, jadi jawaban admin belum boleh ditambahkan.
+    assert asyncio.run(evaluate(tmp_path, run, pipeline, prepare)) == INCOMPLETE_EXIT
+    prepare.assert_not_awaited()
+    text = (tmp_path / "report.md").read_text()
+    assert "| 1 | belum selesai | 0/1 | belum selesai |" in text
+
+    async def taught() -> None:
+        assert len(run.results) == 8
+        index.search.return_value = [
+            chunk.model_copy(
+                update={
+                    "document_type": "admin_answer",
+                    "document_title": "Jawaban admin",
+                    "heading": "Bisa sekalian dibungkus kado?",
+                    "content": "Jawaban admin\nBisa, Rp10.000 per paket.",
+                }
+            )
+        ]
+
+    prepare.side_effect = taught
+    fake.generate.side_effect = [
+        response(),
+        response("Ada, Rp10.000 per paket."),
+        response("Ada."),
+    ]
+    assert asyncio.run(evaluate(tmp_path, run, pipeline, prepare)) == 0
+    prepare.assert_awaited_once()
+    text = (tmp_path / "report.md").read_text()
+    assert "| 1 | menunggu penilaian manusia | 1/1 | menunggu" in text
+    assert "Percobaan 2, D-20b — kata kunci" in text
+    rows = (tmp_path / "review.csv").read_text(encoding="utf-8-sig")
+    assert "Ada gift wrap?" in rows and "Jawaban admin" in rows
+
+
+def test_learning_cases_are_checked(
+    tmp_path: Path, run: Run, settings: Settings
+) -> None:
+    data = run.dataset.model_dump() | {"learning_cases": [LEARNING]}
+    raw = json.dumps(data).encode()
+    memory = prepare_run(tmp_path / "a", settings, raw, None, None, search="memory")
+    assert memory.dataset.learning_cases == []
+    for change in ({"failed_question_id": "D-99"}, {"id": "D-20"}):
+        data["learning_cases"] = [LEARNING | change]
+        with pytest.raises(ValueError):
+            prepare_run(
+                tmp_path / "b",
+                settings,
+                json.dumps(data).encode(),
+                None,
+                None,
+                search="pgvector",
+            )
+
+
+def test_teaching_uses_approved_answers(engine: AsyncEngine) -> None:
+    dataset = Dataset.model_validate_json(DATA)
+    index = PgIndex(engine, FakeEncoder(), "model-uji")
+    settings = Settings.model_construct(embedding_model="model-uji")
+
+    async def learn() -> list[RetrievedChunk]:
+        await teach(index, settings, dataset)
+        return await index.search(dataset.learning_cases[1].question, [], 6)
+
+    chunks = asyncio.run(learn())
+    assert len(chunks) == len(dataset.learning_cases)
+    assert {c.heading for c in chunks} == set(dataset.taught().values())
+    for case in dataset.repeated():
+        assert hit(case.expected, chunks)

@@ -4,22 +4,30 @@ import hashlib
 import json
 import re
 from collections import Counter
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from statistics import median
 from typing import Literal
 
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from . import prompt
+from .answers import approve, save_draft
 from .config import DOCUMENTS, EVALS, Settings
+from .database import FailedQuestion
 from .documents import PREFIXES
-from .models import ChatMessage, Decision, RetrievedChunk, Search
+from .knowledge import PgIndex
+from .models import ChatMessage, Decision, RetrievedChunk, Search, SourceType
 from .pipeline import Pipeline
+
+_TYPES: dict[str, SourceType] = {**PREFIXES, "jawaban": "admin_answer"}
 
 
 class Source(BaseModel):
-    document: Literal["katalog", "faq", "kebijakan"]
+    document: Literal["katalog", "faq", "kebijakan", "jawaban"]
     heading: str
 
 
@@ -38,9 +46,45 @@ class Case(BaseModel):
     expected: Expected
 
 
+class LearningCase(BaseModel):
+    """Pertanyaan yang gagal, jawaban admin untuknya, dan pertanyaan ulangnya."""
+
+    id: str
+    failed_question_id: str
+    admin_answer: str
+    question: str
+    expected_answer: str
+    keywords: list[list[str]]
+
+
 class Dataset(BaseModel):
     name: str
     cases: list[Case]
+    learning_cases: list[LearningCase] = []
+
+    def taught(self) -> dict[str, str]:
+        """Pertanyaan asal tiap jawaban admin, sekaligus judul potongannya."""
+        asked = {case.id: case.question for case in self.cases}
+        return {c.id: asked[c.failed_question_id] for c in self.learning_cases}
+
+    def repeated(self) -> list[Case]:
+        """Pertanyaan ulang untuk M-04, dengan jawaban admin sebagai sumbernya."""
+        taught = self.taught()
+        return [
+            Case(
+                id=c.id,
+                question=c.question,
+                history=[],
+                expected=Expected(
+                    outcome="answered",
+                    answer=c.expected_answer,
+                    reasons=[],
+                    sources=[Source(document="jawaban", heading=taught[c.id])],
+                    keywords=c.keywords,
+                ),
+            )
+            for c in self.learning_cases
+        ]
 
 
 def ranks(expected: Expected, chunks: list[RetrievedChunk]) -> list[int | None]:
@@ -49,7 +93,7 @@ def ranks(expected: Expected, chunks: list[RetrievedChunk]) -> list[int | None]:
             (
                 i
                 for i, c in enumerate(chunks, 1)
-                if c.document_type == PREFIXES[s.document] and c.heading == s.heading
+                if c.document_type == _TYPES[s.document] and c.heading == s.heading
             ),
             None,
         )
@@ -235,8 +279,13 @@ def prepare_run(
             run.threshold_note = note
         return run
     dataset = Dataset.model_validate_json(data)
-    if len({case.id for case in dataset.cases}) != len(dataset.cases):
+    ids = [c.id for c in dataset.cases] + [c.id for c in dataset.learning_cases]
+    if len(set(ids)) != len(ids):
         raise ValueError("ID kasus berulang.")
+    if not {c.failed_question_id for c in dataset.learning_cases} <= set(ids):
+        raise ValueError("Pertanyaan asal untuk M-04 tidak ditemukan.")
+    if search == "memory":
+        dataset.learning_cases = []  # Jawaban admin hanya ada di database.
     directory.mkdir(parents=True, exist_ok=True)
     return Run(
         date=datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -257,16 +306,45 @@ QUOTA_EXIT = 3
 INCOMPLETE_EXIT = 4
 
 
-async def evaluate(directory: Path, run: Run, pipeline: Pipeline) -> int:
+async def teach(index: PgIndex, settings: Settings, dataset: Dataset) -> None:
+    """Tulis dan setujui jawaban admin lewat jalur yang sama dengan dashboard."""
+    taught = dataset.taught()
+    for case in dataset.learning_cases:
+        async with AsyncSession(index.engine) as session, session.begin():
+            item = FailedQuestion(question=taught[case.id], status="new")
+            session.add(item)
+            await session.flush()
+            save_draft(session, item, None, item.question, case.admin_answer)
+            question_id = item.id
+        await approve(index.engine, index.encoder, settings, question_id)
+
+
+async def evaluate(
+    directory: Path,
+    run: Run,
+    pipeline: Pipeline,
+    prepare: Callable[[], Awaitable[None]] | None = None,
+) -> int:
+    """Jalankan kasus yang belum selesai. `prepare` dipanggil sebelum kasus M-04."""
     done = {(r.attempt, r.id) for r in run.results}
     failures = 0
     status = 0
     await asyncio.to_thread(save, directory, run)
     try:
-        for attempt in range(1, run.attempts + 1):
-            for case in run.dataset.cases:
-                if (attempt, case.id) in done:
-                    continue
+        # M-01 sampai M-03 diukur sebelum jawaban admin ditambahkan (PRD 10.4).
+        for cases, setup in (
+            (run.dataset.cases, None),
+            (run.dataset.repeated(), prepare),
+        ):
+            todo = [
+                (attempt, case)
+                for attempt in range(1, run.attempts + 1)
+                for case in cases
+                if (attempt, case.id) not in done
+            ]
+            if todo and setup:
+                await setup()
+            for attempt, case in todo:
                 decision = await pipeline.ask(case.question, case.history)
                 result = Result(attempt=attempt, id=case.id, decision=decision)
                 error = decision.llm_error
@@ -286,6 +364,8 @@ async def evaluate(directory: Path, run: Run, pipeline: Pipeline) -> int:
                         "Evaluasi berhenti setelah tiga kegagalan koneksi atau layanan berturut-turut."
                     )
                     return INCOMPLETE_EXIT
+            if status:
+                return status
         return status
     finally:
         await asyncio.to_thread(report, directory, run)
@@ -301,7 +381,11 @@ def automatic(case: Case, decision: Decision) -> list[str]:
     if expected.outcome == "answered":
         if not hit(expected, decision.retrieved):
             issues.append("sumber 6 besar")
-        cited = [c for c in decision.retrieved if c.label in decision.sources]
+        # Semua jawaban admin punya label yang sama, jadi potongannya yang dicek.
+        # Laporan lama belum mencatat potongan yang dikutip.
+        cited = decision.cited or [
+            c for c in decision.retrieved if c.label in decision.sources
+        ]
         if not hit(expected, cited):
             issues.append("sitasi")
         if not keywords_match(expected.keywords, decision.answer or ""):
@@ -348,7 +432,7 @@ def review(directory: Path, run: Run) -> Reviews:
                 )
             for row in reader:
                 rows[(row["id"], row["jawaban_ai"])] = row
-    cases = {c.id: c for c in run.dataset.cases}
+    cases = {c.id: c for c in (*run.dataset.cases, *run.dataset.repeated())}
     groups: dict[tuple[str, str], list[Result]] = {}
     for result in run.results:
         if result.decision.outcome == "answered":
@@ -383,17 +467,84 @@ def review(directory: Path, run: Run) -> Reviews:
     return rows
 
 
+@dataclass
+class Score:
+    correct: int = 0
+    handoffs: int = 0
+    invented: int = 0
+    hits: int = 0
+    reasons: int = 0
+    passed: int = 0
+    pending: bool = False
+    missing: bool = False
+
+    def reviewed(self, value: str) -> str:
+        """Angka yang bergantung pada penilaian manusia."""
+        if self.pending:
+            return "menunggu penilaian manusia"
+        return "belum selesai" if self.missing else value
+
+
+def _score(
+    run: Run,
+    cases: list[Case],
+    attempt: int,
+    rows: Reviews,
+    failures: list[str],
+    incomplete: list[str],
+) -> Score:
+    score = Score()
+    completed = {r.id: r for r in run.results if r.attempt == attempt}
+    errors = {r.id: r.decision.llm_error for r in run.failures if r.attempt == attempt}
+    for case in cases:
+        name = f"Percobaan {attempt}, {case.id}"
+        if case.id not in completed:
+            incomplete.append(f"- {name} ({errors.get(case.id, 'belum dicoba')})")
+            score.missing = True
+            continue
+        result = completed[case.id]
+        decision = result.decision
+        issues = automatic(case, decision)
+        expected = case.expected
+        if expected.outcome == "answered":
+            score.hits += hit(expected, decision.retrieved)
+            score.passed += not issues
+        elif decision.outcome == "handoff":
+            score.handoffs += 1
+            score.reasons += decision.reason in expected.reasons
+        if decision.outcome == "answered":
+            row = rows[_key(result)]
+            valid = row["benar"].strip().lower()
+            made_up = row["mengarang"].strip().lower()
+            score.pending |= valid not in ("y", "n") or made_up not in ("y", "n")
+            score.correct += (
+                expected.outcome == "answered" and valid == "y" and made_up == "n"
+            )
+            score.invented += made_up == "y"
+            if valid == "n":
+                issues.append("jawaban salah")
+            if made_up == "y":
+                issues.append("mengarang")
+        if decision.llm_error:
+            issues.append(decision.llm_error)
+        if issues:
+            failures.append(
+                f"- {name} — {', '.join(issues)} ({decision.outcome}, {decision.reason or '-'})"
+            )
+    return score
+
+
 def report(directory: Path, run: Run) -> None:
     rows = review(directory, run)
     config = run.fingerprint
     all_results = run.results + run.failures
-    cases = run.dataset.cases
+    cases, repeated = run.dataset.cases, run.dataset.repeated()
     positives = sum(c.expected.outcome == "answered" for c in cases)
     negatives = len(cases) - positives
-    targets = (
-        ("≥16/19", "≥11/12", "0/31", "≥18/19")
+    *targets, learning_target = (
+        ("≥16/19", "≥11/12", "0/31", "≥18/19", "-")
         if run.dataset.name == "dev"
-        else ("≥24/30", "≥18/20", "0/50", "dilaporkan")
+        else ("≥24/30", "≥18/20", "0/50", "dilaporkan", "≥8/10")
     )
     retries = Counter(
         r.decision.retry_error for r in all_results if r.decision.retry_error
@@ -417,60 +568,32 @@ def report(directory: Path, run: Run) -> None:
     incomplete: list[str] = []
     failures: list[str] = []
     checks: list[str] = []
-    errors = {(r.attempt, r.id): r.decision.llm_error for r in run.failures}
-    for attempt in range(1, run.attempts + 1):
-        completed = {r.id: r for r in run.results if r.attempt == attempt}
-        correct = handoffs = invented = hits = reasons = passed = 0
-        pending = False
-        for case in cases:
-            name = f"Percobaan {attempt}, {case.id}"
-            if case.id not in completed:
-                incomplete.append(
-                    f"- {name} ({errors.get((attempt, case.id), 'belum dicoba')})"
-                )
-                continue
-            result = completed[case.id]
-            decision = result.decision
-            issues = automatic(case, decision)
-            expected = case.expected
-            if expected.outcome == "answered":
-                hits += hit(expected, decision.retrieved)
-                passed += not issues
-            elif decision.outcome == "handoff":
-                handoffs += 1
-                reasons += decision.reason in expected.reasons
-            if decision.outcome == "answered":
-                row = rows[_key(result)]
-                valid = row["benar"].strip().lower()
-                made_up = row["mengarang"].strip().lower()
-                pending |= valid not in ("y", "n") or made_up not in ("y", "n")
-                correct += (
-                    expected.outcome == "answered" and valid == "y" and made_up == "n"
-                )
-                invented += made_up == "y"
-                if valid == "n":
-                    issues.append("jawaban salah")
-                if made_up == "y":
-                    issues.append("mengarang")
-            if decision.llm_error:
-                issues.append(decision.llm_error)
-            if issues:
-                failures.append(
-                    f"- {name} — {', '.join(issues)} ({decision.outcome}, {decision.reason or '-'})"
-                )
-        waiting = (
-            "menunggu penilaian manusia"
-            if pending
-            else "belum selesai"
-            if len(completed) < len(cases)
-            else ""
-        )
+    attempts = range(1, run.attempts + 1)
+    for attempt in attempts:
+        score = _score(run, cases, attempt, rows, failures, incomplete)
         lines.append(
-            f"| {attempt} | {waiting or f'{correct}/{positives}'} | {handoffs}/{negatives} | {waiting or f'{invented}/{len(cases)}'} | {hits}/{positives} | {reasons}/{negatives} |"
+            f"| {attempt} | {score.reviewed(f'{score.correct}/{positives}')} | {score.handoffs}/{negatives} | {score.reviewed(f'{score.invented}/{len(cases)}')} | {score.hits}/{positives} | {score.reasons}/{negatives} |"
         )
         checks.append(
-            f"- Percobaan {attempt} — {passed}/{positives} lolos cek keputusan, sumber, dan kata kunci."
+            f"- Percobaan {attempt} — {score.passed}/{positives} lolos cek keputusan, sumber, dan kata kunci."
         )
+    if repeated:
+        total = len(repeated)
+        lines += [
+            "",
+            "## Setelah admin menulis jawaban (M-04)",
+            "",
+            "Pertanyaan yang tidak ada di dokumen dijawab dan disetujui admin, lalu ditanyakan lagi dengan kalimat berbeda.",
+            "",
+            "| Percobaan | Dijawab benar | Lolos cek otomatis | Mengarang |",
+            "|---|---|---|---|",
+            f"| Target | {learning_target} | dilaporkan | 0/{total} |",
+        ]
+        for attempt in attempts:
+            score = _score(run, repeated, attempt, rows, failures, incomplete)
+            lines.append(
+                f"| {attempt} | {score.reviewed(f'{score.correct}/{total}')} | {score.passed}/{total} | {score.reviewed(f'{score.invented}/{total}')} |"
+            )
     for title, items in [
         ("Cek otomatis untuk pertanyaan yang bisa dijawab", checks),
         ("Kegagalan", failures),

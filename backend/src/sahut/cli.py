@@ -24,6 +24,7 @@ from .evaluation import (
     prepare_run,
     report,
     run_directory,
+    teach,
 )
 from .knowledge import PgIndex, replace_documents
 from .llm import ANSWER, GeminiClient, RateLimiter
@@ -245,8 +246,13 @@ async def run(args: argparse.Namespace) -> int:
             search=args.search,
         )
         async with open_search(settings, args.search) as (index, _):
+
+            async def prepare() -> None:
+                if isinstance(index, PgIndex):
+                    await teach(index, settings, evaluation.dataset)
+
             status = await evaluate(
-                directory, evaluation, Pipeline(settings, index, client)
+                directory, evaluation, Pipeline(settings, index, client), prepare
             )
         print("Hasil evaluasi di", directory)
         if status:

@@ -646,5 +646,63 @@
         ]
       }
     }
+  ],
+  "learning_cases": [
+    {
+      "id": "D-19b",
+      "failed_question_id": "D-19",
+      "admin_answer": "Belum ada. Lemari Senja hanya melayani pembelian online.",
+      "question": "kak bisa dateng langsung buat nyobain bajunya ga",
+      "expected_answer": "Tidak bisa. Belum ada toko fisik, pembelian hanya online.",
+      "keywords": [
+        [
+          "online",
+          "daring"
+        ]
+      ]
+    },
+    {
+      "id": "D-20b",
+      "failed_question_id": "D-20",
+      "admin_answer": "Bisa. Bungkus kado Rp10.000 per paket. Tulis permintaannya di catatan pesanan.",
+      "question": "Ini buat hadiah ulang tahun temen, ada gift wrap?",
+      "expected_answer": "Ada, Rp10.000 per paket, ditulis di catatan pesanan.",
+      "keywords": [
+        [
+          "10.000",
+          "10 ribu",
+          "10rb"
+        ],
+        [
+          "catatan"
+        ]
+      ]
+    },
+    {
+      "id": "D-21b",
+      "failed_question_id": "D-21",
+      "admin_answer": "Bulan ini tidak ada kode promo.",
+      "question": "punya voucher diskon yang bisa dipake sekarang ga min",
+      "expected_answer": "Tidak ada kode promo bulan ini.",
+      "keywords": [
+        [
+          "tidak ada",
+          "belum ada",
+          "tidak tersedia"
+        ]
+      ]
+    },
+    {
+      "id": "D-22b",
+      "failed_question_id": "D-22",
+      "admin_answer": "Model di foto Kemeja Linen Sore tingginya 165 cm dan memakai ukuran M.",
+      "question": "yang pake kemeja linen di fotonya itu badannya setinggi apa ya",
+      "expected_answer": "165 cm, memakai ukuran M.",
+      "keywords": [
+        [
+          "165"
+        ]
+      ]
+    }
   ]
 }
