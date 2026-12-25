@@ -1082,7 +1082,7 @@ Berlaku di semua halaman:
 | Dilayani admin | Balasan berlabel "Admin" | Aktif |
 | Selesai | Keterangan bahwa pesan berikutnya dijawab AI | Aktif |
 | Pesan terlalu panjang | Jumlah karakter dan batasnya | Aktif, tombol kirim nonaktif |
-| Gagal mengirim | Pesan bertanda gagal dan tombol "Kirim ulang" | Aktif |
+| Gagal mengirim | Pesan bertanda gagal dan tombol "Kirim ulang". Tandanya hilang jika pesannya ternyata sudah tersimpan | Aktif |
 | Terkena rate limit | Hitungan mundur sampai bisa mengirim lagi | Tombol kirim nonaktif |
 | AI tidak tersedia | "Asisten AI sedang tidak tersedia." lalu pemberitahuan pengalihan | Aktif |
 | Koneksi putus | "Menyambungkan ulang..." | Aktif, pesan dikirim lewat REST |
@@ -1402,6 +1402,7 @@ Rincian berikut diputuskan saat Tahap 6, pada 25 Desember 2026.
 | ID | Pertanyaan | Keputusan |
 |---|---|---|
 | Q-31 | Teks apa dari jawaban admin yang di-embed? | Pertanyaannya saja. Judul "Jawaban admin" dan isi jawabannya membuat vektornya menjauh dari pertanyaan pelanggan, sehingga jawabannya sering tidak masuk 6 besar. |
+| Q-36 | Bagaimana jika pesan pelanggan tersimpan, tetapi balasan servernya hilang di jalan? | Widget menandainya gagal, lalu membuang tanda itu saat pesannya datang dari server. Pencocokannya memakai isi pesan, karena `client_message_id` sengaja tidak dikirim balik: nilai itu bisa dipakai meminta token baru (Q-09). Pesan yang datanya disamarkan tidak cocok, jadi tandanya bertahan sampai dikirim ulang. |
 
 Yang masih terbuka:
 

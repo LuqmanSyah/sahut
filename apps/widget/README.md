@@ -45,13 +45,13 @@ bun run build
 
 `test:browser` memakai Google Chrome yang terpasang dan API tiruan. `build` gagal jika script lebih dari 100 KB setelah gzip (NF-05).
 
-Diuji pada 23 Desember 2026:
+Diuji pada 25 Desember 2026, kecuali Orca pada 23 Desember 2026:
 
 | Pemeriksaan                | Hasil                                                   |
 | -------------------------- | ------------------------------------------------------- |
-| Ukuran script setelah gzip | 74,8 KB                                                 |
-| Chrome, API tiruan         | 17 dari 17 lulus                                        |
-| Firefox, API tiruan        | 17 dari 17 lulus                                        |
+| Ukuran script setelah gzip | 74,9 KB                                                 |
+| Chrome, API tiruan         | 19 dari 19 lulus                                        |
+| Firefox, API tiruan        | 19 dari 19 lulus                                        |
 | axe WCAG 2.2 AA            | Tidak ada pelanggaran di state yang diuji               |
 | Lebar 320 px dan zoom 200% | Tidak ada gulir horizontal, kolom pesan tetap terlihat  |
 | Orca di Chrome             | Pesan baru, indikator mengetik, dan kesalahan dibacakan |
