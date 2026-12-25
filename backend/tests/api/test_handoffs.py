@@ -1,15 +1,22 @@
 import json
 import logging
+from base64 import urlsafe_b64encode
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 from unittest.mock import patch
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 from encoders import FakeEncoder
 from fastapi.testclient import TestClient
 from httpx2 import Response
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from sahut.api import handoffs
+from sahut.api.chat import read_messages
+from sahut.api.schemas import MessageOut
 from sahut.llm import LlmError
 
 from .conftest import (
@@ -107,10 +114,14 @@ def test_missing_handoff_and_invalid_page(admin: TestClient) -> None:
         admin.get(f"{QUEUE}/{uid}"),
         reply(admin, uid),
         resolve(admin, uid, 2),
-        admin.get(f"{QUEUE}?cursor={uid}"),
     ):
         assert_error(response, 404, "not_found")
-    assert_error(admin.get(f"{QUEUE}?limit=51"), 422, "validation_error")
+    # Penanda dari daftar lain punya jumlah nilai yang berbeda.
+    other = urlsafe_b64encode(b'["2025-01-01T00:00:00Z"]').decode()
+    for query in ("limit=51", "cursor=a", f"cursor={uid}", f"cursor={other}"):
+        for path in (QUEUE, f"{QUEUE}?status=resolved", f"{API}/admin/documents"):
+            response = admin.get(f"{path}{'&' if '?' in path else '?'}{query}")
+            assert_error(response, 422, "validation_error")
 
 
 def pages(admin: TestClient, status: str, count: int) -> list[str]:
@@ -168,6 +179,42 @@ def test_queue_order_and_pages(admin: TestClient, db: Store) -> None:
         )
     assert pages(admin, "open", 1) == [early]
     assert pages(admin, "resolved", 3) == [answered, active, late]
+
+
+def test_next_page_keeps_waiting_items_after_a_reply(admin: TestClient) -> None:
+    first, second, third = (handoff(admin)[1] for _ in range(3))
+    params: dict[str, str | int] = {"limit": 1}
+    page = admin.get(QUEUE, params=params).json()
+    assert page["items"][0]["id"] == first
+    # Balasan memindahkan percakapan pertama ke urutan terakhir.
+    assert reply(admin, first).status_code == 201
+    seen = []
+    while page["next_cursor"]:
+        page = admin.get(QUEUE, params=params | {"cursor": page["next_cursor"]}).json()
+        seen.append(page["items"][0]["id"])
+    assert seen == [second, third, first]
+
+
+def test_detail_is_one_snapshot(admin: TestClient, db: Store) -> None:
+    _, uid = handoff(admin)
+    assert reply(admin, uid).status_code == 201
+
+    async def interrupted(
+        session: AsyncSession, conversation_id: UUID, after_seq: int
+    ) -> tuple[str, list[MessageOut]]:
+        # Pelanggan mengirim pesan tepat di antara dua kueri.
+        db.run(
+            "INSERT INTO messages (id, conversation_id, seq, sender, body) SELECT "
+            "gen_random_uuid(), conversation_id, 4, 'customer', 'Halo?' FROM handoffs"
+        )
+        return await read_messages(session, conversation_id, after_seq)
+
+    with patch.object(handoffs, "read_messages", interrupted):
+        case = detail(admin, uid)
+    assert case["needs_reply"] is False
+    assert [m["seq"] for m in case["messages"]] == [1, 2, 3]
+    case = detail(admin, uid)
+    assert case["needs_reply"] is True and len(case["messages"]) == 4
 
 
 def test_detail_and_summary_window(
@@ -291,6 +338,35 @@ def test_second_handoff_has_separate_history(
     ]
 
 
+def test_message_waiting_for_resolution_belongs_to_the_next_handoff(
+    admin: TestClient, db: Store, summarizer: FakeSummarizer
+) -> None:
+    token, old = handoff(admin)
+    summary_result(admin, old)
+    complaint = "Baju saya sobek"
+    with ThreadPoolExecutor(1) as pool, db.engine.begin() as connection:
+        connection.execute(text("SELECT 1 FROM conversations FOR UPDATE"))
+        waiting = pool.submit(send, admin, token, complaint)
+        eventually(
+            lambda: db.run(
+                "SELECT 1 FROM pg_stat_activity WHERE wait_event_type = 'Lock' "
+                "AND datname = current_database()"
+            )
+        )
+        connection.execute(
+            text("UPDATE handoffs SET resolved_at = :now"), {"now": datetime.now(UTC)}
+        )
+        connection.execute(text("UPDATE conversations SET status = 'resolved'"))
+    assert waiting.result().status_code == 202
+    wait_messages(admin, token, 4)
+    assert detail(admin, old)["customer_message"] == HUMAN
+    (current,) = items(admin)
+    assert summary_result(admin, current["id"])["customer_message"] == complaint
+    assert json.loads(summarizer.inputs[-1])["messages"] == [
+        {"sender": "customer", "body": complaint}
+    ]
+
+
 def test_handoff_notifications(admin: TestClient, summarizer: FakeSummarizer) -> None:
     with connect(admin, "/ws/admin", ADMIN_ORIGIN) as board:
         token, uid = handoff(admin)
@@ -332,6 +408,20 @@ def test_summary_fallback(
     assert case["customer_message"] == HUMAN
     assert HUMAN not in caplog.text
     assert reply(admin, uid).status_code == 201
+
+
+def test_unsaved_summary_is_retried_when_opened(
+    admin: TestClient, summarizer: FakeSummarizer, caplog: pytest.LogCaptureFixture
+) -> None:
+    good, summarizer.text = summarizer.text, "Ditolak database\x00."
+    _, uid = handoff(admin)
+    eventually(lambda: f"ringkasan gagal handoff={uid}" in caplog.text)
+    assert items(admin)[0]["summary_status"] == "pending"
+    summarizer.text = good
+    summarizer.delay = 0.1
+    # Membuka percakapan berkali-kali tetap hanya memanggil LLM sekali lagi.
+    assert summary_result(admin, uid)["summary"] == good
+    assert len(summarizer.inputs) == 2
 
 
 def test_pending_summary_allows_reply_and_resumes_after_restart(

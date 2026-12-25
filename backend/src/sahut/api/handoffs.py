@@ -3,10 +3,11 @@ from typing import Annotated, Any, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import AwareDatetime, TypeAdapter
 from sqlalchemy import Row, Select, case, func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..database import Conversation, Handoff, Message
+from ..database import Conversation, Handoff, Message, snapshot
 from ..privacy import mask_personal_data
 from .chat import (
     message_out,
@@ -17,6 +18,7 @@ from .chat import (
 )
 from .deps import CurrentSession, ServicesDep, current_session
 from .errors import ApiError
+from .paging import BY_TIME, decode_cursor, encode_cursor
 from .schemas import (
     HandoffItem,
     HandoffList,
@@ -26,11 +28,13 @@ from .schemas import (
     ResolveIn,
     SentMessage,
 )
+from .summaries import start_summary
 
 router = APIRouter(prefix="/handoffs", dependencies=[Depends(current_session)])
 REPLY_MAX_CHARS = 2000
 # Pengganti "tidak sedang menunggu" saat mengurutkan antrean.
 _NEVER = datetime(9000, 1, 1, tzinfo=UTC)
+_BY_WAITING = TypeAdapter(tuple[AwareDatetime, AwareDatetime, UUID])
 
 _last_reply = (
     select(func.coalesce(func.max(Message.seq), 0))
@@ -106,55 +110,61 @@ def _not_found() -> ApiError:
 async def list_handoffs(
     services: ServicesDep,
     status: Literal["open", "resolved"] = "open",
-    cursor: UUID | None = None,
+    cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> HandoffList:
     if status == "open":
         # Yang paling lama menunggu di urutan teratas (FR-12).
-        key = tuple_(_waiting_order, Handoff.created_at, Handoff.id)
         query = (
             _query()
             .where(Handoff.resolved_at.is_(None))
             .order_by(_waiting_order, Handoff.created_at, Handoff.id)
         )
+        if cursor:
+            query = query.where(
+                tuple_(_waiting_order, Handoff.created_at, Handoff.id)
+                > tuple_(*decode_cursor(_BY_WAITING, cursor))
+            )
     else:
-        key = tuple_(Handoff.resolved_at, Handoff.id)
         query = (
             _query()
             .where(Handoff.resolved_at.is_not(None))
             .order_by(Handoff.resolved_at.desc(), Handoff.id.desc())
         )
-    async with AsyncSession(services.engine) as session:
         if cursor:
-            position = (
-                await session.execute(
-                    select(*key.clauses)
-                    .join(Conversation, Handoff.conversation_id == Conversation.id)
-                    .where(Handoff.id == cursor)
-                )
-            ).one_or_none()
-            if position is None:
-                raise _not_found()
-            after = tuple_(*position)
-            query = query.where(key > after if status == "open" else key < after)
+            query = query.where(
+                tuple_(Handoff.resolved_at, Handoff.id)
+                < tuple_(*decode_cursor(BY_TIME, cursor))
+            )
+    async with AsyncSession(services.engine) as session:
         rows = (await session.execute(query.limit(limit + 1))).all()
     items = [HandoffItem.model_validate(_fields(row)) for row in rows[:limit]]
-    return HandoffList(
-        items=items, next_cursor=items[-1].id if len(rows) > limit else None
-    )
+    following = None
+    if len(rows) > limit:
+        last = items[-1]
+        following = (
+            encode_cursor(BY_TIME, (last.resolved_at, last.id))
+            if last.resolved_at
+            else encode_cursor(
+                _BY_WAITING, (last.waiting_since or _NEVER, last.created_at, last.id)
+            )
+        )
+    return HandoffList(items=items, next_cursor=following)
 
 
 @router.get("/{handoff_id}", summary="Ringkasan, alasan, dan seluruh pesan")
 async def get_handoff(handoff_id: UUID, services: ServicesDep) -> HandoffOut:
-    async with AsyncSession(services.engine) as session:
+    async with snapshot(services.engine) as session:
         row = (
             await session.execute(_query().where(Handoff.id == handoff_id))
         ).one_or_none()
         if row is None:
             raise _not_found()
         fields = _fields(row)
-        conversation_id = row[0].conversation_id
-    _, messages = await read_messages(services.engine, conversation_id, 0)
+        _, messages = await read_messages(session, row[0].conversation_id, 0)
+    if fields["summary_status"] == "pending":
+        # Tugasnya bisa hilang jika database sempat putus. Mulai lagi di sini.
+        start_summary(services, handoff_id)
     return HandoffOut.model_validate(fields | {"messages": messages})
 
 

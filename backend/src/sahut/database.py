@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -22,7 +22,7 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 from .config import BACKEND, Settings
@@ -47,6 +47,11 @@ def create_engine(settings: Settings, name: str | None = None) -> AsyncEngine:
     return create_async_engine(
         database_url(settings, name), pool_pre_ping=True, hide_parameters=True
     )
+
+
+def snapshot(engine: AsyncEngine) -> AsyncSession:
+    """Sesi baca yang semua kuerinya melihat keadaan yang sama."""
+    return AsyncSession(engine.execution_options(isolation_level="REPEATABLE READ"))
 
 
 def migrate(settings: Settings, name: str | None = None) -> None:
@@ -200,7 +205,9 @@ class Message(Base):
     admin_id: Mapped[UUID | None] = mapped_column(ForeignKey("admins.id"))
     client_message_id: Mapped[UUID | None] = mapped_column(index=True)
     body: Mapped[str]
-    created_at: Mapped[CreatedAt]
+    # Waktu saat ditulis. now() milik PostgreSQL adalah awal transaksi, sehingga pesan
+    # yang menunggu kunci bisa tercatat sebelum percakapannya ditandai selesai.
+    created_at: Mapped[CreatedAt] = mapped_column(default=lambda: datetime.now(UTC))
 
 
 class AiDecision(Base):

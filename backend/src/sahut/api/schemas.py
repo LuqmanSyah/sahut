@@ -87,7 +87,7 @@ class DocumentOut(BaseModel):
 
 class DocumentList(BaseModel):
     items: list[DocumentOut]
-    next_cursor: UUID | None
+    next_cursor: str | None
 
 
 class HandoffItem(BaseModel):
@@ -107,7 +107,7 @@ class HandoffItem(BaseModel):
 
 class HandoffList(BaseModel):
     items: list[HandoffItem]
-    next_cursor: UUID | None
+    next_cursor: str | None
 
 
 class HandoffOut(HandoffItem):

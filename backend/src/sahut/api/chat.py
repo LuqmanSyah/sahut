@@ -395,30 +395,27 @@ async def _save(
 
 
 async def read_messages(
-    engine: AsyncEngine, conversation_id: UUID, after_seq: int
+    session: AsyncSession, conversation_id: UUID, after_seq: int
 ) -> tuple[str, list[MessageOut]]:
-    async with AsyncSession(engine) as session:
-        conversation = await session.get(Conversation, conversation_id)
-        if conversation is None:
-            raise unauthorized("Percakapan tidak tersedia.")
-        messages = (
-            await session.scalars(
-                select(Message)
-                .where(
-                    Message.conversation_id == conversation_id, Message.seq > after_seq
-                )
-                .order_by(Message.seq)
-            )
-        ).all()
-        labels: dict[UUID, list[str]] = {}
-        for message_id, label in await session.execute(
-            select(MessageSource.message_id, MessageSource.source_label)
-            .where(MessageSource.message_id.in_([m.id for m in messages]))
-            .order_by(MessageSource.position)
-        ):
-            known = labels.setdefault(message_id, [])
-            if label not in known:
-                known.append(label)
+    conversation = await session.get(Conversation, conversation_id)
+    if conversation is None:
+        raise unauthorized("Percakapan tidak tersedia.")
+    messages = (
+        await session.scalars(
+            select(Message)
+            .where(Message.conversation_id == conversation_id, Message.seq > after_seq)
+            .order_by(Message.seq)
+        )
+    ).all()
+    labels: dict[UUID, list[str]] = {}
+    for message_id, label in await session.execute(
+        select(MessageSource.message_id, MessageSource.source_label)
+        .where(MessageSource.message_id.in_([m.id for m in messages]))
+        .order_by(MessageSource.position)
+    ):
+        known = labels.setdefault(message_id, [])
+        if label not in known:
+            known.append(label)
     return conversation.status, [message_out(m, labels.get(m.id)) for m in messages]
 
 

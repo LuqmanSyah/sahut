@@ -16,7 +16,9 @@ logger = logging.getLogger("sahut")
 
 
 def start_summary(services: Services, handoff_id: UUID) -> None:
-    services.spawn(_summarize(services, handoff_id))
+    if handoff_id not in services.summarizing:
+        services.summarizing.add(handoff_id)
+        services.spawn(_summarize(services, handoff_id))
 
 
 async def resume_summaries(services: Services) -> None:
@@ -56,7 +58,10 @@ async def _summarize(services: Services, handoff_id: UUID) -> None:
             }
         )
     except Exception as exc:
+        # Statusnya tetap pending, jadi dicoba lagi saat admin membuka percakapannya.
         log_exception(f"ringkasan gagal handoff={handoff_id}", exc)
+    finally:
+        services.summarizing.discard(handoff_id)
 
 
 async def _generate(services: Services, handoff_id: UUID) -> str | None:
