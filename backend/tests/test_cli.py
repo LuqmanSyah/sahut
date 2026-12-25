@@ -4,10 +4,11 @@ from pathlib import Path
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from encoders import FakeEncoder
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from sahut.cli import ask, main, parser
+from sahut.cli import ask, main, open_search, parser
 from sahut.config import BACKEND, Settings
 from sahut.evaluation import load_run
 from sahut.llm import LlmResult
@@ -87,9 +88,20 @@ def test_help() -> None:
     assert "Cara pakai" in help_text and "show this help" not in help_text
 
 
-@pytest.mark.usefixtures("inline_workers")
-def test_dev_eval_and_report(tmp_path: Path, settings: Settings, index: Mock) -> None:
+@pytest.fixture
+def isolated(
+    settings: Settings, database: Settings, monkeypatch: pytest.MonkeyPatch
+) -> Settings:
+    """Database evaluasi milik proses test ini, tanpa memuat model embedding."""
+    config = settings.model_copy(update={"postgres_db": database.postgres_db})
+    monkeypatch.setattr("sahut.cli.Settings", lambda: config)
+    monkeypatch.setattr("sahut.cli.Embedder", lambda _: FakeEncoder())
+    return config
 
+
+def test_dev_eval_and_report(
+    tmp_path: Path, isolated: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
     output = LlmOutput(
         intent="general_question", answer_status="not_found", answer=None, source_ids=[]
     )
@@ -98,34 +110,41 @@ def test_dev_eval_and_report(tmp_path: Path, settings: Settings, index: Mock) ->
         return_value=LlmResult(output, output.model_dump_json(), 1)
     )
     client.close = AsyncMock()
-    args = [
-        "sahut",
-        "eval",
-        "--run-id",
-        "tiruan",
-        "--attempts",
-        "3",
-        "--threshold-note",
-        "uji CLI",
-    ]
-    with (
-        patch("sahut.cli.Settings", return_value=settings),
-        patch("sahut.cli.build_index", return_value=index),
-        patch("sahut.cli.GeminiClient", return_value=client),
-        patch("sahut.cli.run_directory", return_value=tmp_path),
-    ):
-        with patch.object(sys, "argv", args):
-            assert main() == 0
-            run = load_run(tmp_path)
-            # 31 pertanyaan dan 4 pertanyaan ulang M-04, masing-masing tiga kali.
-            assert len(run.results) == 105 and run.failures == []
-            assert len({(r.id, r.attempt) for r in run.results}) == 105
-            assert run.threshold_note == "uji CLI"
-            first = client.generate.await_count
-            assert main() == 0 and client.generate.await_count == first
-        with patch.object(sys, "argv", ["sahut", "report", "--run-id", "tiruan"]):
-            assert main() == 0
-            assert "uji CLI" in (tmp_path / "report.md").read_text()
+    monkeypatch.setattr("sahut.cli.GeminiClient", Mock(return_value=client))
+    monkeypatch.setattr("sahut.cli.run_directory", lambda _: tmp_path)
+    args = ["sahut", "eval", "--run-id", "tiruan", "--attempts", "3"]
+    monkeypatch.setattr(sys, "argv", [*args, "--threshold-note", "uji CLI"])
+    assert main() == 0
+    run = load_run(tmp_path)
+    # 31 pertanyaan dan 4 pertanyaan ulang M-04, masing-masing tiga kali.
+    assert len(run.results) == 105 and run.failures == []
+    assert len({(r.id, r.attempt) for r in run.results}) == 105
+    assert run.threshold_note == "uji CLI"
+    # Jawaban admin baru ada setelah semua pertanyaan utama selesai.
+    taught = {
+        r.id
+        for r in run.results
+        if any(c.document_type == "admin_answer" for c in r.decision.retrieved)
+    }
+    assert taught and taught <= {c.id for c in run.dataset.learning_cases}
+    first = client.generate.await_count
+    assert main() == 0 and client.generate.await_count == first
+    monkeypatch.setattr(sys, "argv", ["sahut", "report", "--run-id", "tiruan"])
+    assert main() == 0
+    assert "uji CLI" in (tmp_path / "report.md").read_text()
+
+
+def test_parallel_evaluation_is_refused(isolated: Settings) -> None:
+    async def scenario() -> None:
+        async with open_search(isolated, "pgvector") as (_, total):
+            assert total > 0
+            with pytest.raises(ValueError, match="sedang berjalan"):
+                async with open_search(isolated, "pgvector"):
+                    pass
+        async with open_search(isolated, "pgvector") as (_, again):
+            assert again == total
+
+    asyncio.run(scenario())
 
 
 def test_create_admin(

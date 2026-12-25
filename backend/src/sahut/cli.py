@@ -10,6 +10,7 @@ from typing import Never
 import psycopg
 from argon2 import PasswordHasher
 from pydantic import ValidationError
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -31,6 +32,8 @@ from .llm import ANSWER, GeminiClient, RateLimiter
 from .models import ChatMessage, Decision, Search
 from .pipeline import Pipeline
 from .retrieval import build_index
+
+_EVAL_LOCK = 7_244_802  # Nomor bebas untuk pg_try_advisory_lock.
 
 
 class Parser(argparse.ArgumentParser):
@@ -174,8 +177,15 @@ async def open_search(
     encoder = await asyncio.to_thread(Embedder, settings)
     engine = create_engine(settings, name)
     try:
-        total = await replace_documents(engine, encoder, settings)
-        yield PgIndex(engine, encoder, settings.embedding_model), total
+        async with engine.connect() as connection:
+            # Dua evaluasi bersamaan akan saling mengganti isi database ini.
+            guard = await connection.execution_options(isolation_level="AUTOCOMMIT")
+            if not await guard.scalar(select(func.pg_try_advisory_lock(_EVAL_LOCK))):
+                raise ValueError(
+                    "Evaluasi atau kalibrasi lain sedang berjalan. Tunggu sampai selesai."
+                )
+            total = await replace_documents(engine, encoder, settings)
+            yield PgIndex(engine, encoder, settings.embedding_model), total
     finally:
         await engine.dispose()
 

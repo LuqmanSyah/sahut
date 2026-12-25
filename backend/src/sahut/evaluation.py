@@ -282,7 +282,8 @@ def prepare_run(
     ids = [c.id for c in dataset.cases] + [c.id for c in dataset.learning_cases]
     if len(set(ids)) != len(ids):
         raise ValueError("ID kasus berulang.")
-    if not {c.failed_question_id for c in dataset.learning_cases} <= set(ids):
+    asked = {c.id for c in dataset.cases}
+    if not {c.failed_question_id for c in dataset.learning_cases} <= asked:
         raise ValueError("Pertanyaan asal untuk M-04 tidak ditemukan.")
     if search == "memory":
         dataset.learning_cases = []  # Jawaban admin hanya ada di database.

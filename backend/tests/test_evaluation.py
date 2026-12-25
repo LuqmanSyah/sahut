@@ -319,7 +319,11 @@ def test_learning_cases_are_checked(
     raw = json.dumps(data).encode()
     memory = prepare_run(tmp_path / "a", settings, raw, None, None, search="memory")
     assert memory.dataset.learning_cases == []
-    for change in ({"failed_question_id": "D-99"}, {"id": "D-20"}):
+    for change in (
+        {"failed_question_id": "D-99"},
+        {"failed_question_id": LEARNING["id"]},
+        {"id": "D-20"},
+    ):
         data["learning_cases"] = [LEARNING | change]
         with pytest.raises(ValueError):
             prepare_run(

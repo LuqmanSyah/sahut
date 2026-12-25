@@ -64,11 +64,13 @@ def database() -> Iterator[Settings]:
 
     def drop() -> None:
         with psycopg.connect(autocommit=True, **params) as connection:
-            connection.execute(
-                sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
-                    sql.Identifier(name)
+            # Perintah evaluasi memakai database sendiri dengan akhiran _eval.
+            for each in (name, f"{name}_eval"):
+                connection.execute(
+                    sql.SQL("DROP DATABASE IF EXISTS {} WITH (FORCE)").format(
+                        sql.Identifier(each)
+                    )
                 )
-            )
 
     try:
         drop()
