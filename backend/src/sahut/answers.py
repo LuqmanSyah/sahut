@@ -98,7 +98,7 @@ async def _lock_draft(
         raise InvalidState("Belum ada draf yang bisa disetujui.")
     if (saved.question, saved.draft_answer) != (question, answer):
         raise InvalidState(
-            "Draf ini sudah berubah. Muat ulang halaman, lalu periksa lagi isinya."
+            "Draf yang tersimpan berbeda dari yang kamu lihat. Periksa lagi, lalu setujui."
         )
     return item, saved
 

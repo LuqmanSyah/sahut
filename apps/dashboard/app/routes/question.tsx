@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, redirect, useFetcher } from "react-router";
+import { Link, redirect, useFetcher, useFetchers } from "react-router";
 import { AnswerBadge } from "~/components/badges";
 import {
   focusTitle,
@@ -20,6 +20,12 @@ import type { Route } from "./+types/question";
 const fields = ["question", "answer"] as const;
 type Field = (typeof fields)[number];
 const unsaved = (id: string, field: Field) => `${id}:${field}`;
+
+/** Yang diketik admin dan belum tersimpan di server. Null berarti tidak diubah. */
+const typedFor = (id: string) => ({
+  question: drafts.read(unsaved(id, "question")),
+  answer: drafts.read(unsaved(id, "answer")),
+});
 
 function forget(id: string) {
   for (const field of fields) drafts.write(unsaved(id, field), "");
@@ -49,27 +55,29 @@ export async function clientAction({
     if (outcome.ok && action === "ignore") throw redirect("/pertanyaan");
     return outcome;
   }
-  const outcome = await act(request, async () => {
-    const saved = await api.saveDraft(id, {
-      question: String(form.get("question")),
-      answer: String(form.get("answer")),
-    });
-    if (action !== "approve") return saved;
-    // Pakai yang tersimpan, karena server bisa menyamarkan data pribadi.
-    return api.approve(id, {
-      question: saved.question ?? "",
-      answer: saved.draft_answer ?? "",
-    });
-  });
-  if (!outcome.ok) return outcome;
-  forget(id);
+  const draft = {
+    question: String(form.get("question")).trim(),
+    answer: String(form.get("answer")).trim(),
+  };
+  // Draf yang tidak diubah langsung disetujui, agar perubahan dari tab lain tidak tertimpa.
   if (action !== "approve") {
-    notify("Draf disimpan. AI belum memakainya.");
-    return outcome;
+    const saved = await act(request, () => api.saveDraft(id, draft));
+    if (!saved.ok) return saved;
+    forget(id);
+    if (action === "draft") {
+      notify("Draf disimpan. AI belum memakainya.");
+      return saved;
+    }
   }
+  // Ditolak jika yang tersimpan berbeda, misalnya karena data pribadinya disamarkan.
+  const approved = await act(request, () => api.approve(id, draft));
+  if (!approved.ok) return approved;
   notify("Jawaban disetujui dan dipakai AI.");
   throw redirect("/pertanyaan");
 }
+
+/** Satu tindakan dalam satu waktu, agar hasilnya sesuai tombol yang ditekan terakhir. */
+const useBusy = () => useFetchers().some(({ state }) => state !== "idle");
 
 /** Tombol yang langsung mengubah status, beserta pesan jika ditolak server. */
 function Change({
@@ -79,8 +87,8 @@ function Change({
   action: keyof typeof done;
   children: string;
 }) {
-  const { Form, state, data } = useFetcher<typeof clientAction>();
-  const busy = state !== "idle";
+  const { Form, data } = useFetcher<typeof clientAction>();
+  const busy = useBusy();
 
   useEffect(() => {
     // Tombol ini sebentar lagi hilang, jadi fokusnya dipindahkan lebih dulu.
@@ -116,32 +124,23 @@ function Change({
 
 function AnswerForm({ item }: { item: Question }) {
   const { Form, state, data, formData } = useFetcher<typeof clientAction>();
-  const [text, setText] = useState(() => ({
-    question:
-      drafts.read(unsaved(item.id, "question")) ??
-      item.question ??
-      item.customer_message,
-    answer:
-      drafts.read(unsaved(item.id, "answer")) ??
-      item.draft_answer ??
-      item.approved_answer ??
-      "",
-  }));
+  const busy = useBusy();
   const saving = state !== "idle";
-  const approving = saving && formData?.get("action") === "approve";
-  const problem = saving ? null : data?.problem;
+  const approving = saving && formData?.get("action") !== "draft";
+  // Kolom yang tidak diubah mengikuti data terbaru dari server.
+  const [typed, setTyped] = useState(() => typedFor(item.id));
+  const question = typed.question ?? item.question ?? item.customer_message;
+  const answer =
+    typed.answer ?? item.draft_answer ?? item.approved_answer ?? "";
+  const changed = question !== item.question || answer !== item.draft_answer;
 
   useEffect(() => {
-    // Server bisa menyamarkan data pribadi, jadi tampilkan yang benar-benar tersimpan.
-    if (data?.ok)
-      setText({
-        question: data.result.question ?? "",
-        answer: data.result.draft_answer ?? "",
-      });
-  }, [data]);
+    // Tulisan yang sudah tersimpan tidak tercatat lagi, jadi isi server yang tampil.
+    if (!saving) setTyped(typedFor(item.id));
+  }, [saving, item.id]);
 
   function write(field: Field, value: string) {
-    setText((before) => ({ ...before, [field]: value }));
+    setTyped((before) => ({ ...before, [field]: value }));
     drafts.write(unsaved(item.id, field), value);
   }
 
@@ -150,7 +149,7 @@ function AnswerForm({ item }: { item: Question }) {
       method="post"
       className="grid gap-6"
       onSubmit={(event) => {
-        if (saving) event.preventDefault();
+        if (busy) event.preventDefault();
       }}
     >
       <div className="grid gap-1.5">
@@ -158,7 +157,7 @@ function AnswerForm({ item }: { item: Question }) {
         <Textarea
           id="pertanyaan"
           name="question"
-          value={text.question}
+          value={question}
           onChange={(event) => write("question", event.target.value)}
           readOnly={saving}
           required
@@ -175,14 +174,11 @@ function AnswerForm({ item }: { item: Question }) {
         <Textarea
           id="jawaban"
           name="answer"
-          value={text.answer}
+          value={answer}
           onChange={(event) => write("answer", event.target.value)}
           readOnly={saving}
           required
-          aria-describedby={
-            problem ? "jawaban-cara jawaban-gagal" : "jawaban-cara"
-          }
-          aria-invalid={problem ? true : undefined}
+          aria-describedby="jawaban-cara"
           className="min-h-32"
         />
         <p id="jawaban-cara" className="text-sm text-muted-foreground">
@@ -190,19 +186,15 @@ function AnswerForm({ item }: { item: Question }) {
           dengan lengkap.
         </p>
       </div>
-      <p
-        id="jawaban-gagal"
-        role="alert"
-        className="font-medium text-destructive empty:hidden"
-      >
-        {problem}
+      <p role="alert" className="font-medium text-destructive empty:hidden">
+        {!saving && data?.problem}
       </p>
       <div className="flex flex-wrap gap-3">
         <Button
           type="submit"
           name="action"
-          value="approve"
-          aria-disabled={saving}
+          value={changed ? "save-and-approve" : "approve"}
+          aria-disabled={busy}
         >
           {approving ? "Menyetujui..." : "Setujui dan pakai"}
         </Button>
@@ -211,7 +203,7 @@ function AnswerForm({ item }: { item: Question }) {
           variant="outline"
           name="action"
           value="draft"
-          aria-disabled={saving}
+          aria-disabled={busy}
         >
           {saving && !approving ? "Menyimpan..." : "Simpan draf"}
         </Button>

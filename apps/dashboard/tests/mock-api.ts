@@ -476,7 +476,7 @@ function changeQuestion(q: Question, action: string, data: unknown) {
       if (!record(data)) return invalid();
       if (data.question !== q.question || data.answer !== q.draft_answer)
         return conflict(
-          "Draf ini sudah berubah. Muat ulang halaman, lalu periksa lagi isinya.",
+          "Draf yang tersimpan berbeda dari yang kamu lihat. Periksa lagi, lalu setujui.",
         );
       if (q.draft_answer.includes("gagal diproses"))
         return error(

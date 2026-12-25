@@ -16,6 +16,16 @@ const answer = (page: Page) => page.getByRole("textbox", { name: "Jawaban" });
 const row = (page: Page, hasText: string) =>
   page.getByRole("listitem").filter({ hasText });
 
+/** Ubah draf yang sedang dibuka, seperti dari tab atau perangkat lain. */
+async function saveElsewhere(page: Page, answer: string, text = shop) {
+  const id = page.url().split("/").at(-1);
+  const path = `/api/v1/admin/failed-questions/${id}/draft`;
+  const change = await page.request.put(path, {
+    data: { question: text, answer },
+  });
+  expect(change.ok()).toBe(true);
+}
+
 async function openShop(page: Page) {
   await login(page);
   await link(page, "Pertanyaan").click();
@@ -72,12 +82,6 @@ test("persetujuan gagal menjelaskan kesalahan dan menyimpan draf untuk diperbaik
   await button(page, "Setujui dan pakai").click();
   const alert = page.getByRole("alert");
   await expect(alert).toHaveText(message);
-  await expect(answer(page)).toHaveAttribute("aria-invalid", "true");
-  await expect(answer(page)).toHaveAttribute(
-    "aria-describedby",
-    /\bjawaban-gagal\b/,
-  );
-  await expect(alert).toHaveAttribute("id", "jawaban-gagal");
   await expect(answer(page)).toHaveValue(text);
   await page.reload();
   await expect(page.getByText("Draf", { exact: true })).toBeVisible();
@@ -88,26 +92,45 @@ test("persetujuan gagal menjelaskan kesalahan dan menyimpan draf untuk diperbaik
   await expect(page.getByText(approved)).toBeVisible();
 });
 
-test("draf yang diganti admin lain tidak ikut disetujui", async ({ page }) => {
+test("draf yang berubah di tab lain ditampilkan dulu sebelum disetujui", async ({
+  page,
+}) => {
+  await openShop(page);
+  const approve = button(page, "Setujui dan pakai");
+  const changed = page.getByText(
+    "Draf yang tersimpan berbeda dari yang kamu lihat. Periksa lagi, lalu setujui.",
+  );
+  await answer(page).fill("Saat ini hanya daring.");
+  const release = await hold(page, "**/failed-questions/*/approve");
+  const pending = page.waitForRequest("**/failed-questions/*/approve");
+  await approve.click();
+  await pending;
+  await saveElsewhere(page, "Toko ada di Jalan Senja.");
+  await release();
+  await expect(changed).toBeVisible();
+  await expect(answer(page)).toHaveValue("Toko ada di Jalan Senja.");
+
+  // Halaman ini belum tahu drafnya berubah lagi, jadi tidak boleh menimpanya.
+  await saveElsewhere(page, "Toko ada di Jalan Fajar.");
+  await approve.click();
+  await expect(answer(page)).toHaveValue("Toko ada di Jalan Fajar.");
+  await expect(changed).toBeVisible();
+  await approve.click();
+  await expect(page).toHaveURL("/pertanyaan");
+  await link(page, "Disetujui").click();
+  await expect(row(page, shop)).toContainText("Toko ada di Jalan Fajar.");
+});
+
+test("kolom yang belum diubah mengikuti draf terbaru tanpa menimpa tulisan", async ({
+  page,
+}) => {
   await openShop(page);
   const mine = "Saat ini hanya daring.";
   await answer(page).fill(mine);
-  const release = await hold(page, "**/failed-questions/*/approve");
-  const pending = page.waitForRequest("**/failed-questions/*/approve");
-  await button(page, "Setujui dan pakai").click();
-  await pending;
-  const id = page.url().split("/").at(-1);
-  const change = await page.request.put(
-    `/api/v1/admin/failed-questions/${id}/draft`,
-    { data: { question: shop, answer: "Toko ada di Jalan Senja." } },
-  );
-  expect(change.ok()).toBe(true);
-  await release();
-  await expect(page.getByRole("alert")).toHaveText(
-    "Draf ini sudah berubah. Muat ulang halaman, lalu periksa lagi isinya.",
-  );
+  await saveElsewhere(page, "Di Jalan Senja.", "Di mana tokonya?");
+  await mock(page, "question", "Ada parkirnya?");
+  await expect(question(page)).toHaveValue("Di mana tokonya?");
   await expect(answer(page)).toHaveValue(mine);
-  await expect(page.getByText("Draf", { exact: true })).toBeVisible();
 });
 
 test("jawaban lama tetap dipakai sampai dinonaktifkan atau diganti", async ({
@@ -261,13 +284,35 @@ test("jawaban terlalu panjang tetap ada dan email disamarkan setelah disimpan", 
   await expect(page.getByText(saved)).toBeVisible();
   await expect(question(page)).toHaveValue("Bisa tanya ke [email disamarkan]?");
   await expect(answer(page)).toHaveValue("Hubungi [email disamarkan].");
+
+  // Yang disamarkan harus dilihat dulu sebelum dipakai AI.
+  await answer(page).fill("Tulis ke admin@lemarisenja.test.");
+  await button(page, "Setujui dan pakai").click();
+  await expect(page.getByRole("alert")).toContainText("berbeda");
+  await expect(answer(page)).toHaveValue("Tulis ke [email disamarkan].");
+  await button(page, "Setujui dan pakai").click();
+  await expect(page.getByText(approved)).toBeVisible();
 });
 
-test("klik kedua saat menyetujui tidak mengirim ulang draf atau persetujuan", async ({
+test("tulisan admin sebelumnya dibuang saat admin lain masuk di tab yang sama", async ({
   page,
 }) => {
   await openShop(page);
-  await answer(page).fill("Tersedia daring saja.");
+  const mine = "Tulisan Raka.";
+  await answer(page).fill(mine);
+  const stored = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  await mock(page, "expire");
+  await expect(page).toHaveURL(/\/login\?kembali=/);
+  expect(await stored()).toContain(mine);
+  await login(page, "kosong@lemarisenja.test");
+  expect(await stored()).not.toContain(mine);
+});
+
+test("selama menyetujui, klik kedua dan tombol lain tidak mengirim apa pun", async ({
+  page,
+}) => {
+  await openShop(page);
+  await answer(page).fill("Tersedia daring saja.\nBelum ada toko fisik.");
   const requests: string[] = [];
   page.on("request", (req) => {
     if (req.url().includes("/failed-questions/") && req.method() !== "GET")
@@ -279,8 +324,11 @@ test("klik kedua saat menyetujui tidak mengirim ulang draf atau persetujuan", as
   await pending;
   const busy = button(page, "Menyetujui...");
   await expect(busy).toBeDisabled();
-  await expect(button(page, "Simpan draf")).toBeDisabled();
   await busy.dispatchEvent("click");
+  for (const other of ["Simpan draf", "Abaikan"]) {
+    await expect(button(page, other)).toBeDisabled();
+    await button(page, other).dispatchEvent("click");
+  }
   await release();
   await expect(page).toHaveURL("/pertanyaan");
   await expect(page.getByText(approved)).toBeVisible();
