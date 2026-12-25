@@ -17,6 +17,7 @@ from ..database import Admin, AdminSession, Document, DocumentVersion
 from ..documents import MAX_BYTES, DocumentTooLarge, parse_content
 from ..knowledge import (
     add_document,
+    add_example_documents,
     add_version,
     pending_versions,
     process_version,
@@ -319,6 +320,13 @@ async def process_document(services: Services, version_id: UUID) -> None:
         )
     except Exception as exc:
         log_exception(f"pemrosesan dokumen gagal version={version_id}", exc)
+
+
+async def add_demo_documents(services: Services) -> None:
+    """Isi toko yang belum punya dokumen. Pemrosesannya oleh resume_documents."""
+    async with AsyncSession(services.engine) as session, session.begin():
+        if not await session.scalar(select(func.count()).select_from(Document)):
+            await add_example_documents(session, services.encoder, services.settings)
 
 
 async def resume_documents(services: Services) -> None:

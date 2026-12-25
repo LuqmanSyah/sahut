@@ -99,6 +99,7 @@ def config(engine: AsyncEngine, database: Settings) -> Settings:
             "ip_conversations_per_hour": 5,
             "summary_refresh_seconds": 0.05,
             "retention_days": 30,
+            "demo_documents": False,
         }
     )
 

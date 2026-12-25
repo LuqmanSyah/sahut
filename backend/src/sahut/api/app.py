@@ -69,6 +69,8 @@ def create_app(
             dummy_hash=await asyncio.to_thread(PasswordHasher().hash, token_hex()),
         )
         app.state.services = services
+        if config.demo_documents:
+            await admin.add_demo_documents(services)
         await admin.resume_documents(services)
         await resume_replies(services)
         await resume_summaries(services)

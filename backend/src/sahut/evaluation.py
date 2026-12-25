@@ -18,7 +18,7 @@ from . import prompt
 from .answers import approve, save_draft
 from .config import DOCUMENTS, EVALS, Settings
 from .database import FailedQuestion
-from .documents import PREFIXES
+from .documents import PREFIXES, document_paths
 from .knowledge import PgIndex
 from .models import ChatMessage, Decision, RetrievedChunk, Search, SourceType
 from .pipeline import Pipeline
@@ -226,10 +226,9 @@ def fingerprint(
     search: str = "memory",
 ) -> dict[str, str | int | float | None]:
     documents = hashlib.sha256()
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and not path.name.startswith("."):
-            documents.update(path.name.encode())
-            documents.update(hashlib.sha256(path.read_bytes()).digest())
+    for path in document_paths(directory):
+        documents.update(path.name.encode())
+        documents.update(hashlib.sha256(path.read_bytes()).digest())
     return {
         "search": search,
         "model": settings.gemini_model,

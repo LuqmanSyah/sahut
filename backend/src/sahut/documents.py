@@ -154,6 +154,14 @@ def document_type(path: Path) -> DocumentType:
     return kind
 
 
+def document_paths(directory: Path) -> list[Path]:
+    return sorted(
+        path
+        for path in directory.iterdir()
+        if path.is_file() and not path.name.startswith(".")
+    )
+
+
 def parse_document(path: Path, count: Counter, limit: int = 400) -> list[Chunk]:
     kind = document_type(path)
     with path.open("rb") as file:

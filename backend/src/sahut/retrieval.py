@@ -5,7 +5,7 @@ from typing import Protocol
 import numpy as np
 
 from .config import DOCUMENTS, Settings
-from .documents import parse_document
+from .documents import document_paths, parse_document
 from .embedding import Embedder, Vectors
 from .models import ChatMessage, Chunk, RetrievedChunk
 
@@ -48,9 +48,8 @@ class Index:
 def build_index(settings: Settings, directory: Path = DOCUMENTS) -> Index:
     encoder = Embedder(settings)
     chunks = []
-    for path in sorted(directory.iterdir()):
-        if path.is_file() and not path.name.startswith("."):
-            for chunk in parse_document(path, encoder.count, settings.chunk_max_tokens):
-                chunk.embedding_model = settings.embedding_model
-                chunks.append(chunk)
+    for path in document_paths(directory):
+        for chunk in parse_document(path, encoder.count, settings.chunk_max_tokens):
+            chunk.embedding_model = settings.embedding_model
+            chunks.append(chunk)
     return Index(chunks, encoder)
