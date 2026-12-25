@@ -316,7 +316,14 @@ async def teach(index: PgIndex, settings: Settings, dataset: Dataset) -> None:
             await session.flush()
             save_draft(session, item, None, item.question, case.admin_answer)
             question_id = item.id
-        await approve(index.engine, index.encoder, settings, question_id)
+        await approve(
+            index.engine,
+            index.encoder,
+            settings,
+            question_id,
+            taught[case.id],
+            case.admin_answer,
+        )
 
 
 async def evaluate(

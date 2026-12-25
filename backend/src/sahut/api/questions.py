@@ -130,7 +130,10 @@ async def save_draft(
 
 @router.post("/{question_id}/approve", summary="Setujui draf dan pakai jawabannya")
 async def approve(
-    question_id: UUID, current: CurrentSession, services: ServicesDep
+    question_id: UUID,
+    payload: DraftIn,
+    current: CurrentSession,
+    services: ServicesDep,
 ) -> QuestionOut:
     await _read(services, question_id)
     try:
@@ -139,6 +142,8 @@ async def approve(
             services.encoder,
             services.settings,
             question_id,
+            payload.question,
+            payload.answer,
             current[1].id,
         )
     except answers.InvalidState:

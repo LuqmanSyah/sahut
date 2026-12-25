@@ -63,13 +63,16 @@ def draft(
     )
 
 
-def action(admin: TestClient, url: str, name: str) -> Response:
-    return admin.post(f"{url}/{name}", headers=HEADERS)
+def action(admin: TestClient, url: str, name: str, answer: str = ANSWER) -> Response:
+    """Untuk "approve", `answer` adalah draf yang dilihat admin."""
+    return admin.post(
+        f"{url}/{name}", headers=HEADERS, json={"question": QUESTION, "answer": answer}
+    )
 
 
 def publish(admin: TestClient, url: str, answer: str = ANSWER) -> None:
     assert draft(admin, url, answer).status_code == 200
-    assert action(admin, url, "approve").json()["status"] == "approved"
+    assert action(admin, url, "approve", answer).json()["status"] == "approved"
 
 
 @pytest.mark.parametrize(
@@ -214,7 +217,7 @@ def test_update_requires_fresh_approval(
     ask(admin, QUESTION)
     assert ANSWER in llm.inputs[-1] and UPDATE not in llm.inputs[-1]
 
-    assert action(admin, url, "approve").status_code == 200
+    assert action(admin, url, "approve", UPDATE).status_code == 200
     ((current,),) = db.run(ACTIVE)
     ((old,),) = db.run("SELECT content FROM knowledge_chunks WHERE NOT is_active")
     assert UPDATE in current and ANSWER not in current
@@ -260,10 +263,23 @@ def test_failed_update_keeps_previous_answer(
     publish(admin, url)
     draft(admin, url, UPDATE)
     encoder.error = RuntimeError("rahasia")
-    assert_error(action(admin, url, "approve"), 500, "internal_error")
+    assert_error(action(admin, url, "approve", UPDATE), 500, "internal_error")
     ((content,),) = db.run(ACTIVE)
     assert ANSWER in content and UPDATE not in content
     assert admin.get(url).json()["draft_answer"] == UPDATE
+
+
+def test_only_the_reviewed_draft_can_be_approved(
+    admin: TestClient, url: str, db: Store, encoder: FakeEncoder
+) -> None:
+    draft(admin, url)
+    # Admin lain mengganti drafnya setelah halaman ini dibuka.
+    draft(admin, url, UPDATE)
+    encoder.error = RuntimeError("tidak perlu di-embed")
+    assert_error(action(admin, url, "approve"), 409, "invalid_state")
+    encoder.error = None
+    assert db.run(ACTIVE) == []
+    assert action(admin, url, "approve", UPDATE).json()["approved_answer"] == UPDATE
 
 
 def test_changed_draft_cannot_be_approved(
@@ -295,15 +311,13 @@ def test_draft_masks_email(admin: TestClient, url: str) -> None:
 
 def writes(client: TestClient, path: str, origin: str) -> list[Response]:
     headers = {"Origin": origin}
+    body = {"question": QUESTION, "answer": ANSWER}
     return [
-        client.put(
-            f"{path}/draft",
-            headers=headers,
-            json={"question": QUESTION, "answer": ANSWER},
-        ),
+        client.put(f"{path}/draft", headers=headers, json=body),
+        client.post(f"{path}/approve", headers=headers, json=body),
         *(
             client.post(f"{path}/{name}", headers=headers)
-            for name in ("approve", "ignore", "restore", "deactivate")
+            for name in ("ignore", "restore", "deactivate")
         ),
     ]
 

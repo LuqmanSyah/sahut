@@ -84,53 +84,56 @@ async def _stop_using(session: AsyncSession, answer_id: UUID) -> None:
     )
 
 
+async def _lock_draft(
+    session: AsyncSession, question_id: UUID, question: str, answer: str
+) -> tuple[FailedQuestion, KnowledgeAnswer]:
+    """Draf yang isinya masih sama dengan yang diperiksa admin."""
+    item, saved = await lock_question(session, question_id) or (None, None)
+    if (
+        item is None
+        or item.status == "ignored"
+        or saved is None
+        or saved.draft_answer is None
+    ):
+        raise InvalidState("Belum ada draf yang bisa disetujui.")
+    if (saved.question, saved.draft_answer) != (question, answer):
+        raise InvalidState(
+            "Draf ini sudah berubah. Muat ulang halaman, lalu periksa lagi isinya."
+        )
+    return item, saved
+
+
 async def approve(
     engine: AsyncEngine,
     encoder: Encoder,
     settings: Settings,
     question_id: UUID,
+    question: str,
+    answer: str,
     admin_id: UUID | None = None,
 ) -> None:
     """Embed draf, lalu pakai menggantikan jawaban lama dalam satu transaksi.
 
-    Jika embedding gagal, tidak ada yang berubah dan drafnya tetap ada.
+    `question` dan `answer` adalah draf yang dilihat admin. Jika embedding gagal,
+    tidak ada yang berubah dan drafnya tetap ada.
     """
     async with AsyncSession(engine) as session:
-        draft = (
-            await session.execute(
-                select(KnowledgeAnswer.question, KnowledgeAnswer.draft_answer)
-                .join(FailedQuestion)
-                .where(
-                    FailedQuestion.id == question_id,
-                    FailedQuestion.status != "ignored",
-                )
-            )
-        ).one_or_none()
-    question, text = draft or ("", None)
-    if text is None:
-        raise InvalidState("Belum ada draf yang bisa disetujui.")
-    content = answer_text(question, text)
+        await _lock_draft(session, question_id, question, answer)
+    content = answer_text(question, answer)
     vectors = await asyncio.to_thread(encoder.encode, [content], query=False)
     async with AsyncSession(engine) as session, session.begin():
-        item, answer = await lock_question(session, question_id) or (None, None)
-        # Yang dipakai AI harus persis sama dengan yang tadi di-embed.
-        if (
-            item is None
-            or answer is None
-            or item.status not in ("draft", "approved")
-            or (answer.question, answer.draft_answer) != (question, text)
-        ):
-            raise InvalidState("Draf ini baru saja berubah. Periksa lagi isinya.")
-        await _stop_using(session, answer.id)
-        answer.approved_answer, answer.draft_answer = text, None
-        answer.approved_by, answer.approved_at = admin_id, datetime.now(UTC)
-        answer.is_active = True
+        # Drafnya bisa berubah selama di-embed.
+        item, saved = await _lock_draft(session, question_id, question, answer)
+        await _stop_using(session, saved.id)
+        saved.approved_answer, saved.draft_answer = answer, None
+        saved.approved_by, saved.approved_at = admin_id, datetime.now(UTC)
+        saved.is_active = True
         item.status = "approved"
         # Database menolak potongan aktif sebelum approved_at tersimpan.
         await session.flush()
         session.add(
             KnowledgeChunk(
-                knowledge_answer_id=answer.id,
+                knowledge_answer_id=saved.id,
                 heading=question,
                 content=content,
                 embedding=vectors[0].tolist(),

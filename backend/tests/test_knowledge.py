@@ -171,7 +171,9 @@ async def add_answer(
         await session.flush()
         uid = item.id
         save_draft(session, item, None, item.question, "Toko ada di Jalan Senja.")
-    await approve(engine, encoder, settings, uid)
+    await approve(
+        engine, encoder, settings, uid, "Lokasi toko?", "Toko ada di Jalan Senja."
+    )
 
 
 def test_search_includes_only_active_admin_answers(
