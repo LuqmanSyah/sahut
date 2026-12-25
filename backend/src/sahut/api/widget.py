@@ -2,6 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
+from ..database import snapshot
 from ..hours import business_hours
 from .chat import message_out, read_messages, send_message, start_conversation
 from .deps import ClientIp, ConversationId, ServicesDep, widget_origin
@@ -61,7 +62,8 @@ async def get_conversation(
     services: ServicesDep,
     after_seq: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
 ) -> ConversationOut:
-    status, messages = await read_messages(services.engine, conversation_id, after_seq)
+    async with snapshot(services.engine) as session:
+        status, messages = await read_messages(session, conversation_id, after_seq)
     return ConversationOut.model_validate(
         {
             "conversation_id": conversation_id,

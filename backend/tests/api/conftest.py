@@ -19,6 +19,7 @@ from sahut.config import Settings
 from sahut.database import database_url
 from sahut.llm import LlmError, LlmResult
 from sahut.models import LlmOutput
+from sahut.summary import SummaryOutput
 
 ORIGIN = "https://toko.contoh"
 ADMIN_ORIGIN = "https://testserver"
@@ -52,6 +53,25 @@ class FakeLlm:
 
     def fail(self) -> None:
         self.error = LlmError("server_error", 2)
+
+
+class FakeSummarizer:
+    """LLM tiruan untuk ringkasan."""
+
+    def __init__(self) -> None:
+        self.inputs: list[str] = []
+        self.error: Exception | None = None
+        self.delay = 0.0
+        self.text = "Pelanggan minta dihubungkan ke admin."
+
+    async def generate(self, data: str) -> LlmResult[SummaryOutput]:
+        import asyncio
+
+        self.inputs.append(data)
+        await asyncio.sleep(self.delay)
+        if self.error:
+            raise self.error
+        return LlmResult(SummaryOutput(summary=self.text), "{}", 1)
 
 
 class Store:
@@ -92,6 +112,11 @@ def llm() -> FakeLlm:
 
 
 @pytest.fixture
+def summarizer() -> FakeSummarizer:
+    return FakeSummarizer()
+
+
+@pytest.fixture
 def encoder() -> FakeEncoder:
     return FakeEncoder()
 
@@ -100,10 +125,15 @@ type MakeClient = Callable[..., TestClient]
 
 
 @pytest.fixture
-def make_client(config: Settings, llm: FakeLlm, encoder: FakeEncoder) -> MakeClient:
+def make_client(
+    config: Settings, llm: FakeLlm, summarizer: FakeSummarizer, encoder: FakeEncoder
+) -> MakeClient:
     def make(**changes: object) -> TestClient:
         app: FastAPI = create_app(
-            config.model_copy(update=changes), llm=llm, encoder=encoder
+            config.model_copy(update=changes),
+            llm=llm,
+            summarizer=summarizer,
+            encoder=encoder,
         )
         return TestClient(app, base_url=ADMIN_ORIGIN)
 

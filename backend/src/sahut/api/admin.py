@@ -27,6 +27,8 @@ from .deps import (
     hash_token,
 )
 from .errors import ApiError, log_exception, unauthorized
+from .handoffs import router as handoffs
+from .paging import BY_TIME, decode_cursor, encode_cursor
 from .schemas import AdminOut, DocumentList, DocumentOut, LoginIn
 
 router = APIRouter(
@@ -147,16 +149,14 @@ def _document_out(document: Document, version: DocumentVersion) -> DocumentOut:
 @documents.get("", summary="Daftar dokumen dan statusnya")
 async def list_documents(
     services: ServicesDep,
-    cursor: UUID | None = None,
+    cursor: str | None = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> DocumentList:
     query = _documents()
     if cursor:
         query = query.where(
             tuple_(Document.created_at, Document.id)
-            < select(Document.created_at, Document.id)
-            .where(Document.id == cursor)
-            .scalar_subquery()
+            < tuple_(*decode_cursor(BY_TIME, cursor))
         )
     async with AsyncSession(services.engine) as session:
         rows = (
@@ -167,9 +167,11 @@ async def list_documents(
             )
         ).all()
     items = [_document_out(document, version) for document, version in rows[:limit]]
-    return DocumentList(
-        items=items, next_cursor=items[-1].id if len(rows) > limit else None
-    )
+    following = None
+    if len(rows) > limit:
+        last = rows[limit - 1][0]
+        following = encode_cursor(BY_TIME, (last.created_at, last.id))
+    return DocumentList(items=items, next_cursor=following)
 
 
 @documents.post("", status_code=202, summary="Unggah dokumen toko")
@@ -239,3 +241,4 @@ async def resume_documents(services: Services) -> None:
 
 
 router.include_router(documents)
+router.include_router(handoffs)

@@ -1,0 +1,118 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@font-face {
+  font-family: "Familjen Grotesk";
+  src: url("./fonts/familjen-grotesk.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+/* Hanya ada tema terang. Tanpa baris ini, kelas dark: bawaan shadcn/ui ikut
+   aktif saat sistem operasi memakai mode gelap. */
+@custom-variant dark (&:is(.dark *));
+
+/* Warnanya sama dengan halaman toko dan widget. */
+:root {
+  --night: #26233f;
+  --cloth: #6b6785;
+  --mist: #f3f2f7;
+  --sunset: #f2a541;
+  --dusk: #a73750;
+  --sage: #1f6f63;
+  --sage-soft: #e4f0ee;
+
+  --background: white;
+  --foreground: var(--night);
+  --popover: white;
+  --popover-foreground: var(--night);
+  --primary: var(--night);
+  --primary-foreground: white;
+  --secondary: var(--mist);
+  --secondary-foreground: var(--night);
+  --muted: var(--mist);
+  --muted-foreground: var(--cloth);
+  --accent: var(--mist);
+  --accent-foreground: var(--night);
+  --destructive: #a32035;
+  --border: #dedce7;
+  --input: var(--cloth);
+  --ring: var(--sage);
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --font-sans: "Familjen Grotesk", system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+  --color-night: var(--night);
+  --color-sunset: var(--sunset);
+  --color-dusk: var(--dusk);
+  --color-sage: var(--sage);
+  --color-sage-soft: var(--sage-soft);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--background);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-bold tracking-tight text-balance;
+  }
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+  /* Judul menerima fokus lewat kode setelah pindah halaman, bukan lewat Tab. */
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+  /* Teks dari pelanggan bisa berupa satu kata yang sangat panjang. */
+  p,
+  li,
+  h1,
+  h2,
+  dd {
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Ditulis di luar layer agar menang atas animasi dari utility Tailwind. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+  }
+}

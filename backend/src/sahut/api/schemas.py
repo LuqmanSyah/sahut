@@ -5,7 +5,7 @@ from uuid import UUID
 from pydantic import AfterValidator, BaseModel, Field
 
 from ..hours import BusinessHours
-from ..models import DocumentType
+from ..models import DocumentType, Reason
 
 type ConversationStatus = Literal[
     "ai_active", "waiting_admin", "admin_active", "resolved"
@@ -87,7 +87,41 @@ class DocumentOut(BaseModel):
 
 class DocumentList(BaseModel):
     items: list[DocumentOut]
-    next_cursor: UUID | None
+    next_cursor: str | None
+
+
+class HandoffItem(BaseModel):
+    id: UUID
+    conversation_id: UUID
+    status: Literal["waiting_admin", "admin_active", "resolved"]
+    reason: Reason
+    summary: str | None
+    summary_status: Literal["pending", "ready", "fallback"]
+    # Pesan terakhir pelanggan, pengganti ringkasan yang gagal dibuat (FR-16).
+    customer_message: str
+    needs_reply: bool
+    waiting_since: UtcDatetime | None
+    created_at: UtcDatetime
+    resolved_at: UtcDatetime | None
+
+
+class HandoffList(BaseModel):
+    items: list[HandoffItem]
+    next_cursor: str | None
+
+
+class HandoffOut(HandoffItem):
+    messages: list[MessageOut]
+
+
+class ResolveIn(BaseModel):
+    last_seq: int = Field(ge=0, description="Urutan pesan terakhir yang sudah dibaca")
+
+
+class ResolvedHandoff(BaseModel):
+    id: UUID
+    status: Literal["resolved"]
+    resolved_at: UtcDatetime
 
 
 class SocketAuth(BaseModel):

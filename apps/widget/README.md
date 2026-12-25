@@ -56,4 +56,4 @@ Diuji pada 23 Desember 2026:
 | Lebar 320 px dan zoom 200% | Tidak ada gulir horizontal, kolom pesan tetap terlihat  |
 | Orca di Chrome             | Pesan baru, indikator mengetik, dan kesalahan dibacakan |
 
-Belum diuji: Safari, ponsel fisik, NVDA, dan VoiceOver. Balasan admin dan status selesai baru diuji dengan API tiruan, karena dashboard dibuat di Tahap 4.
+Belum diuji: Safari, ponsel fisik, NVDA, dan VoiceOver. Balasan admin dan status selesai dengan API asli diuji dari [dashboard](../dashboard/README.md#pemeriksaan) lewat `bun run test:e2e`.

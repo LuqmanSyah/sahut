@@ -11,9 +11,9 @@ Baca bagian PRD yang terkait sebelum mengerjakan tugas. Jika instruksi, BRD, dan
 
 | Folder | Isi | Status |
 |---|---|---|
-| `apps/dashboard` | Dashboard admin, React Router v8 | Belum dibuat |
+| `apps/dashboard` | Dashboard admin, React Router v8 | Ada. Halaman Tahap 5 belum dibuat |
 | `apps/widget` | Widget chat, React + Vite, satu file script, dan halaman toko demo | Ada |
-| `backend` | FastAPI, RAG, CLI, dan evaluasi | Ada. Endpoint Tahap 4 dan 5 belum dibuat |
+| `backend` | FastAPI, RAG, CLI, dan evaluasi | Ada. Endpoint Tahap 5 belum dibuat |
 | `docs` | BRD dan PRD | Ada |
 
 Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam subfolder.
@@ -22,13 +22,13 @@ Init folder hanya saat tahapnya dimulai. Jangan membuat repo Git baru di dalam s
 
 | | Dashboard | Widget | Backend |
 |---|---|---|---|
-| Dev | belum tersedia | `bun run dev` | `uv run uvicorn sahut.api.app:create_app --factory --reload --no-access-log` |
-| Build | belum tersedia | `bun run build` | `docker compose build api` |
-| Test | belum tersedia | `bun run test` dan `bun run test:browser` | `uv run pytest -q` |
-| Lint | belum tersedia | `bun run lint` | `uv run ruff check . && uv run ruff format --check .` |
-| Typecheck | belum tersedia | `bun run typecheck` | `uv run mypy src tests` |
+| Dev | `bun run dev` | `bun run dev` | `uv run uvicorn sahut.api.app:create_app --factory --reload --no-access-log` |
+| Build | `bun run build` | `bun run build` | `docker compose build api` |
+| Test | `bun run test`, `bun run test:browser`, dan `bun run test:e2e` | `bun run test` dan `bun run test:browser` | `uv run pytest -q` |
+| Lint | `bun run lint` | `bun run lint` | `uv run ruff check . && uv run ruff format --check .` |
+| Typecheck | `bun run typecheck` | `bun run typecheck` | `uv run mypy src tests` |
 
-Jalankan perintah widget dari `apps/widget/`. `bun run mock` menyalakan demo dengan API tiruan, dijelaskan di [apps/widget/README.md](apps/widget/README.md).
+Jalankan perintah dashboard dari `apps/dashboard/` dan perintah widget dari `apps/widget/`. Di keduanya, `bun run mock` menyalakan demo dengan API tiruan, dijelaskan di [apps/dashboard/README.md](apps/dashboard/README.md) dan [apps/widget/README.md](apps/widget/README.md). `test:e2e` menjalankan dashboard dan widget dengan API dan PostgreSQL asli serta LLM tiruan.
 
 Jalankan perintah backend dari `backend/`. Test dan server membutuhkan PostgreSQL: `docker compose up -d --wait db`. PostgreSQL dan API menyala bersama dengan `docker compose up -d --build --wait`. Perintah kalibrasi dan evaluasi ada di [backend/README.md](backend/README.md).
 

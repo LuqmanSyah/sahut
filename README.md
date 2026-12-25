@@ -19,6 +19,10 @@ Buka <http://localhost:8000/docs>. Langkah demo ada di [backend/README.md](backe
 
 Butuh Bun. Dari `apps/widget`, jalankan `bun install` lalu `bun run mock`, dan buka <http://localhost:5174>. Demo ini memakai API tiruan. Cara memakai backend asli ada di [apps/widget/README.md](apps/widget/README.md).
 
+## Mencoba dashboard
+
+Butuh Bun. Dari `apps/dashboard`, jalankan `bun install` lalu `bun run mock`, dan buka <http://localhost:5176>. Demo ini memakai API tiruan. Akun contoh dan cara memakai backend asli ada di [apps/dashboard/README.md](apps/dashboard/README.md).
+
 ## Setelah clone
 
 Aktifkan git hook proyek ini:

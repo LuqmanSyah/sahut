@@ -2,6 +2,7 @@ from datetime import UTC, date, datetime
 from typing import Literal
 from zoneinfo import ZoneInfo
 
+from pydantic import BaseModel
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
@@ -100,14 +101,14 @@ class DailyBudget:
         )
 
 
-class BudgetedLlm:
+class BudgetedLlm[T: BaseModel]:
     """Catat token dan kuota habis di sekitar GeminiClient."""
 
-    def __init__(self, client: LlmClient, budget: DailyBudget) -> None:
+    def __init__(self, client: LlmClient[T], budget: DailyBudget) -> None:
         self.client = client
         self.budget = budget
 
-    async def generate(self, data: str) -> LlmResult:
+    async def generate(self, data: str) -> LlmResult[T]:
         try:
             result = await self.client.generate(data)
         except LlmError as exc:

@@ -1,6 +1,7 @@
 import logging
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
+from typing import Any
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -10,7 +11,7 @@ from fastapi.testclient import TestClient
 from google.genai import errors
 
 from sahut.config import Settings
-from sahut.llm import GeminiClient, Limiter
+from sahut.llm import ANSWER, GeminiClient, Limiter, Task
 from sahut.models import LlmOutput
 
 from .conftest import (
@@ -94,9 +95,7 @@ def test_handoff_is_recorded_and_announced(client: TestClient, db: Store) -> Non
     assert "Senin–Sabtu, pukul 09.00–17.00 WIB" in notice["body"]
     assert "Buka lagi chat ini" in notice["body"]
     assert status(client, token) == "waiting_admin"
-    assert db.run("SELECT reason, summary_status, resolved_at FROM handoffs") == [
-        ("not_found", "pending", None)
-    ]
+    assert db.run("SELECT reason, resolved_at FROM handoffs") == [("not_found", None)]
 
 
 @pytest.mark.parametrize("state", ["waiting_admin", "admin_active"])
@@ -270,8 +269,10 @@ def gemini(monkeypatch: pytest.MonkeyPatch) -> AsyncMock:
     create = AsyncMock()
     original = GeminiClient.__init__
 
-    def init(self: GeminiClient, settings: Settings, limiter: Limiter) -> None:
-        original(self, settings, limiter)
+    def init(
+        self: GeminiClient[Any], settings: Settings, task: Task[Any], limiter: Limiter
+    ) -> None:
+        original(self, settings, task, limiter)
         monkeypatch.setattr(self.client.aio.interactions, "create", create)
 
     monkeypatch.setattr(GeminiClient, "__init__", init)
@@ -310,9 +311,16 @@ def test_gemini_is_retried_once(
     with make_real() as client:
         token = start(client).json()["token"]
         wait_messages(client, token, 2)
-    assert gemini.await_count == 2
+    answers = [
+        call
+        for call in gemini.await_args_list
+        if call.kwargs["system_instruction"] == ANSWER.instruction
+    ]
+    assert len(answers) == 2
     assert db.run("SELECT reason FROM handoffs") == [("ai_unavailable",)]
-    assert db.run("SELECT request_count FROM llm_usage_daily") == [(2,)]
+    assert db.run(
+        "SELECT request_count FROM llm_usage_daily WHERE purpose = 'answer'"
+    ) == [(2,)]
 
 
 def test_exhausted_quota_stops_calls_after_restart(
@@ -332,12 +340,22 @@ def test_daily_limit_survives_restart(
     make_real: MakeClient, gemini: AsyncMock, db: Store
 ) -> None:
     gemini.side_effect = api_error(503)
-    # Kuota 5: total 4, jawaban 3. Pesan kedua berhenti saat percobaan ulangnya.
-    for calls in (2, 3, 3):
+    # Kuota 5: total 4 panggilan. Pesan pertama memakai 2 untuk jawaban dan 2 untuk
+    # ringkasan, sehingga setelah server menyala lagi tidak ada yang tersisa.
+    for handoffs in (1, 2, 3):
         with make_real(llm_daily_quota=5) as client:
             wait_messages(client, start(client).json()["token"], 2)
-        assert gemini.await_count == calls
-        assert db.run("SELECT request_count FROM llm_usage_daily") == [(calls,)]
+            eventually(
+                lambda: db.run(
+                    "SELECT 1 FROM handoffs HAVING count(*) = :total "
+                    "AND bool_and(summary_status = 'fallback')",
+                    total=handoffs,  # noqa: B023
+                )
+            )
+        assert gemini.await_count == 4
+        assert db.run(
+            "SELECT purpose, request_count FROM llm_usage_daily ORDER BY purpose"
+        ) == [("answer", 2), ("summary", 2)]
 
 
 def test_unfinished_message_continues_after_restart(

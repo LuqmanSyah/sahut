@@ -11,7 +11,13 @@ from google.genai.interactions import Usage
 from pydantic import ValidationError
 
 from sahut.config import Settings
-from sahut.llm import DailyLimitReached, GeminiClient, LlmResult, RateLimiter
+from sahut.llm import (
+    ANSWER,
+    DailyLimitReached,
+    GeminiClient,
+    LlmResult,
+    RateLimiter,
+)
 from sahut.models import ChatMessage, Decision, LlmOutput, RetrievedChunk
 from sahut.pipeline import GREETING, THANKS, Pipeline
 from sahut.prompt import SYSTEM_INSTRUCTION, build_input
@@ -180,7 +186,7 @@ def test_retry_and_request(
         create = AsyncMock(side_effect=[MALFORMED, SUCCESS])
         sdk.return_value.aio.interactions.create = create
         limiter = Mock(spec=RateLimiter)
-        client = GeminiClient(settings, limiter)
+        client = GeminiClient(settings, ANSWER, limiter)
         decision = asyncio.run(
             Pipeline(settings, index, client).ask(
                 "berapa hari?", [ChatMessage(sender="admin", body="rahasia")]
@@ -259,7 +265,9 @@ def test_gemini_errors(
         create = AsyncMock(side_effect=[failure, failure])
         sdk.return_value.aio.interactions.create = create
         decision = asyncio.run(
-            Pipeline(settings, index, GeminiClient(settings)).ask("Bisa tukar?", [])
+            Pipeline(settings, index, GeminiClient(settings, ANSWER)).ask(
+                "Bisa tukar?", []
+            )
         )
         assert decision.reason == "ai_unavailable" and decision.outcome == "handoff"
         assert decision.llm_error == kind and not decision.answer
@@ -300,7 +308,7 @@ def test_daily_limit(settings: Settings, index: Mock, calls: int) -> None:
     with patch("sahut.llm.genai.Client") as sdk:
         create = AsyncMock(return_value=MALFORMED)
         sdk.return_value.aio.interactions.create = create
-        client = GeminiClient(settings, limiter)
+        client = GeminiClient(settings, ANSWER, limiter)
         decision = asyncio.run(Pipeline(settings, index, client).ask("Bisa tukar?", []))
     assert decision.reason == "ai_unavailable" and decision.llm_error == "daily_quota"
     assert decision.llm_calls == create.await_count == calls
@@ -311,7 +319,7 @@ def test_daily_limit(settings: Settings, index: Mock, calls: int) -> None:
 def test_failed_attempts_count_tokens(settings: Settings, index: Mock) -> None:
     with patch("sahut.llm.genai.Client") as sdk:
         sdk.return_value.aio.interactions.create = AsyncMock(return_value=MALFORMED)
-        client = GeminiClient(settings)
+        client = GeminiClient(settings, ANSWER)
         decision = asyncio.run(Pipeline(settings, index, client).ask("Bisa tukar?", []))
     assert decision.llm_error == "invalid_output"
     assert decision.tokens == 24
@@ -325,7 +333,7 @@ def test_usage_without_total(settings: Settings) -> None:
     )
     with patch("sahut.llm.genai.Client") as sdk:
         sdk.return_value.aio.interactions.create = AsyncMock(return_value=response)
-        reply = asyncio.run(GeminiClient(settings).generate("tes"))
+        reply = asyncio.run(GeminiClient(settings, ANSWER).generate("tes"))
     assert reply.input_tokens == 6 and reply.output_tokens == 5
     assert reply.tokens == 11
 
@@ -334,7 +342,7 @@ def test_cancellation(settings: Settings, index: Mock) -> None:
     with patch("sahut.llm.genai.Client") as sdk:
         create = AsyncMock(side_effect=asyncio.CancelledError)
         sdk.return_value.aio.interactions.create = create
-        client = GeminiClient(settings)
+        client = GeminiClient(settings, ANSWER)
         with pytest.raises(asyncio.CancelledError):
             asyncio.run(Pipeline(settings, index, client).ask("Bisa tukar?", []))
         create.assert_awaited_once()

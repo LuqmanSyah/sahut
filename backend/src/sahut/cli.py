@@ -26,7 +26,7 @@ from .evaluation import (
     run_directory,
 )
 from .knowledge import PgIndex, replace_documents
-from .llm import GeminiClient, RateLimiter
+from .llm import ANSWER, GeminiClient, RateLimiter
 from .models import ChatMessage, Decision, Search
 from .pipeline import Pipeline
 from .retrieval import build_index
@@ -224,7 +224,7 @@ async def run(args: argparse.Namespace) -> int:
         if args.command == "eval"
         else None
     )
-    client = GeminiClient(settings, limiter)
+    client = GeminiClient(settings, ANSWER, limiter)
     try:
         if args.command == "ask":
             return await ask(
