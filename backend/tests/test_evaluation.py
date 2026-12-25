@@ -248,6 +248,7 @@ def test_calibration(tmp_path: Path, index: Mock, chunk: RetrievedChunk) -> None
     assert len(output["cases"]) == 31 and output["total_answered"] == 19
     assert output["summary"]["handoff"]["median"] == chunk.score
     assert output["cases"][6]["ranks"] == [1]
+    assert 0 <= output["search_ms"]["median"] <= output["search_ms"]["p95"]
 
 
 LEARNING = {

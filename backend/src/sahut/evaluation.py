@@ -8,7 +8,8 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from statistics import median
+from statistics import median, quantiles
+from time import perf_counter
 from typing import Literal
 
 from pydantic import BaseModel
@@ -130,9 +131,12 @@ async def calibrate(
     rows = []
     scores: dict[str, list[float]] = {"answered": [], "handoff": []}
     hits = 0
+    times = []
     print("ID     Skor teratas   Peringkat sumber acuan")
     for case in dataset.cases:
+        start = perf_counter()
         chunks = await index.search(case.question, case.history, total_chunks)
+        times.append((perf_counter() - start) * 1000)
         score = chunks[0].score
         expected = case.expected
         positions = ranks(expected, chunks)
@@ -166,6 +170,8 @@ async def calibrate(
         )
     total = len(scores["answered"])
     print(f"hit@6: {hits}/{total}")
+    middle, p95 = median(times), quantiles(times, n=20)[-1]
+    print(f"Embedding dan pencarian: median {middle:.0f} ms, p95 {p95:.0f} ms")
     if output:
         output.write_text(
             json.dumps(
@@ -175,6 +181,7 @@ async def calibrate(
                     "summary": summary,
                     "hit_at_6": hits,
                     "total_answered": total,
+                    "search_ms": {"median": middle, "p95": p95},
                 },
                 indent=2,
                 ensure_ascii=False,
